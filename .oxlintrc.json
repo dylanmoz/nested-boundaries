@@ -1,0 +1,190 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": [
+    {
+      "name": "boundaries",
+      "specifier": "@boundaries/eslint-plugin"
+    }
+  ],
+  "ignorePatterns": [
+    "node_modules/**",
+    "violations/**"
+  ],
+  "settings": {
+    "boundaries/elements": [
+      {
+        "type": "module",
+        "pattern": "modules/*",
+        "capture": [
+          "moduleName"
+        ]
+      },
+      {
+        "type": "root",
+        "pattern": "src"
+      }
+    ],
+    "boundaries/include": [
+      "src/**/*"
+    ],
+    "boundaries/legacy-templates": false,
+    "boundaries/legacy-warnings": false,
+    "import/resolver": {
+      "typescript": {
+        "project": "./tsconfig.json"
+      }
+    }
+  },
+  "rules": {
+    "boundaries/dependencies": [
+      "error",
+      {
+        "default": "disallow",
+        "checkInternals": true,
+        "message": "[R1/R2] {{from.element.path}} may not import {{to.element.path}}/{{to.element.fileInternalPath}} — only entry points of modules visible from the importing file are importable",
+        "policies": [
+          {
+            "allow": {
+              "to": {
+                "module": {
+                  "origin": [
+                    "external",
+                    "core"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "allow": {
+              "from": {
+                "element": {
+                  "isUnknown": true
+                }
+              },
+              "to": {
+                "element": {
+                  "isUnknown": true
+                }
+              }
+            }
+          },
+          {
+            "allow": {
+              "dependency": {
+                "relationship": {
+                  "to": "internal"
+                }
+              }
+            }
+          },
+          {
+            "allow": {
+              "dependency": {
+                "relationship": {
+                  "to": "child"
+                }
+              },
+              "to": {
+                "element": {
+                  "fileInternalPath": "*"
+                }
+              }
+            }
+          },
+          {
+            "allow": {
+              "dependency": {
+                "relationship": {
+                  "to": "sibling"
+                }
+              },
+              "to": {
+                "element": {
+                  "fileInternalPath": "*"
+                }
+              }
+            }
+          },
+          {
+            "allow": {
+              "dependency": {
+                "relationship": {
+                  "to": "uncle"
+                }
+              },
+              "to": {
+                "element": {
+                  "fileInternalPath": "*"
+                }
+              }
+            }
+          },
+          {
+            "disallow": {
+              "dependency": {
+                "relationship": {
+                  "to": [
+                    "parent",
+                    "ancestor"
+                  ]
+                }
+              }
+            },
+            "message": "[R6] upward import: module code may never import an ancestor module or the root scope — pass data down instead"
+          },
+          {
+            "from": {
+              "element": {
+                "fileInternalPath": "tests/**"
+              }
+            },
+            "disallow": {
+              "dependency": {
+                "relationship": {
+                  "to": [
+                    "internal",
+                    "child"
+                  ]
+                }
+              }
+            },
+            "message": "[R4] black-box tests: a test may not import its home module's internals or sub-modules — only its entry points"
+          },
+          {
+            "disallow": {
+              "to": {
+                "element": {
+                  "fileInternalPath": "tests/**"
+                }
+              }
+            },
+            "message": "[R4] test files are only importable from sibling test files in the same tests/ folder"
+          },
+          {
+            "from": {
+              "element": {
+                "fileInternalPath": "tests/**"
+              }
+            },
+            "allow": {
+              "dependency": {
+                "relationship": {
+                  "to": "internal"
+                }
+              },
+              "to": {
+                "element": {
+                  "fileInternalPath": [
+                    "*",
+                    "tests/**"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

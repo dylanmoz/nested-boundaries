@@ -1,0 +1,29 @@
+{
+  "name": "package-boundaries",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "lint:structure": "node scripts/check-structure.mjs",
+    "lint:cycles": "node scripts/depcruise.mjs src",
+    "lint:boundaries": "pnpm lint && pnpm lint:cycles && pnpm lint:structure",
+    "check": "pnpm typecheck && pnpm test && pnpm lint:boundaries",
+    "prove": "node scripts/violations/run.mjs"
+  },
+  "devDependencies": {
+    "@boundaries/elements": "^3.0.1",
+    "@boundaries/eslint-plugin": "^7.0.2",
+    "@types/node": "^26.1.1",
+    "dependency-cruiser": "^18.0.0",
+    "eslint-import-resolver-typescript": "^4.4.5",
+    "oxfmt": "^0.58.0",
+    "oxlint": "^1.73.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

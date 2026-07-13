@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls /Users/dylanmozlowski/dev/dependency-cruiser/doc/)",
+      "Bash(grep -n -i \"group matching\\\\|\\\\$1\\\\|capturing group\\\\|capture\" /Users/dylanmozlowski/dev/dependency-cruiser/doc/rules-reference.md)",
+      "Bash(pnpm --version)",
+      "Bash(ls /Users/dylanmozlowski/dev/ | head -30)"
+    ]
+  }
+}

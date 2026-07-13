@@ -1,0 +1,121 @@
+# Recursive Deep Modules — Design & Implementation Plan
+
+Read [CONTEXT.md](./CONTEXT.md) first for the vocabulary (Module, Entry Point, Internals, Home Module, Parent Scope, Root Scope, Upward Import, Test File, Black-Box Rule, Type-Only Cycle). This document records the settled design, the tooling research findings, and the implementation plan for the proving-ground repo. All decisions below were settled in a grilling session on 2026-07-11; do not re-litigate them without the user.
+
+## Goal
+
+A folder convention for TypeScript codebases where modules nest fractally and tooling enforces the boundaries **from paths alone** — no per-module configuration, tags, or aliases, at unbounded nesting depth. The deliverable of this repo is a **proving ground**: a small demo tree plus enforcement tooling plus a violation suite proving every rule fires. Extraction into a reusable tool comes later only if the idea survives.
+
+Inspiration: the `setup-ts-deep-modules` skill (flat packages enforced with dependency-cruiser). This project deletes its "packages are flat; a package may not contain another package" constraint and generalizes every rule to unbounded recursion. Philosophical grounding: the `/codebase-design` skill (deep modules, seams, interface-as-test-surface).
+
+## The structure
+
+```
+src/
+  app.ts                        ← Root Scope (wiring only)
+  modules/                      ← modules/ folder at the source root (blessed position)
+    logger/                     ← Module (visible to the whole tree)
+      index.ts                  ← Entry Point (any root-level file is one)
+    checkout/                   ← Module
+      index.ts                  ← Entry Point
+      client.ts                 ← another Entry Point (multiple allowed; barrels discouraged)
+      lib/                      ← Internals (any non-modules/, non-tests/ subfolder)
+        totals.ts
+      tests/                    ← Test Files (black-box; only place *.test.ts may live)
+        checkout.test.ts
+      modules/                  ← modules/ folder at a Module root (blessed position)
+        taxes/                  ← Sub-Module (private to checkout)
+          index.ts
+          lib/calc.ts
+          tests/taxes.test.ts
+        shipping/               ← Sub-Module (sibling of taxes)
+          index.ts
+          lib/rates.ts
+```
+
+- **One compilation unit.** Modules are a path convention: one `package.json`, one `tsconfig`. Not npm workspaces (workspace tooling can't nest packages inside packages' source trees).
+- **Terminology is `modules/`, not `packages/`** — deliberately renamed from the original draft to avoid collision with npm packages.
+- A file's **Home Module** is the *innermost* module containing it (critical: files in `taxes/` do NOT count as "inside checkout" for rule purposes).
+
+## The rules
+
+An import is evaluated as (importing file F, resolved target file T). All rules apply to `import type` as much as value imports, except where noted in R5.
+
+**R1 — Entry-point boundary.** From outside a module M, only M's root-level files are importable. Anything in M's subfolders is off-limits.
+- ✅ `src/app.ts` → `src/modules/checkout/index.ts`
+- ❌ `src/app.ts` → `src/modules/checkout/lib/totals.ts`
+
+**R2 — Visibility = parent-subtree (Go `internal/` semantics).** M's entry points are importable from any file, at any depth, inside M's Parent Scope (the module or source root owning M's `modules/` folder). Outside it, M is invisible — even its entry points.
+- ✅ `checkout/modules/shipping/lib/rates.ts` → `checkout/modules/taxes/index.ts` (deep inside a sibling, still within checkout)
+- ✅ `checkout/modules/taxes/lib/calc.ts` → `src/modules/logger/index.ts` (sideways to a top-level module — logger's parent scope is the root)
+- ❌ `src/modules/auth/index.ts` → `checkout/modules/taxes/index.ts` (auth is outside taxes' parent scope)
+- ❌ `src/app.ts` → `checkout/modules/taxes/index.ts` (root bypassing checkout)
+- ❌ anyone → `checkout/modules/taxes/modules/vat/index.ts` from outside taxes (grandchild entry points are invisible; go through the chain)
+
+**R3 — Intra-module freedom.** Files sharing a Home Module import each other freely (subject to R4/R5).
+- ✅ `checkout/index.ts` → `checkout/lib/totals.ts`
+- ❌ `checkout/modules/taxes/lib/calc.ts` → `checkout/lib/totals.ts` (different home modules — this is R1/R6 territory, not intra-module)
+
+**R4 — Black-box tests (strict).** A Test File may import: its home module's entry points, sibling files in the same `tests/` folder, and entry points of modules visible from its location that are *outside* its home module. It may never import its home module's Internals **or its home module's Sub-Modules** (sub-modules are private decomposition; they have their own `tests/`). Placement rule: `*.test.ts(x)` / `*.spec.ts(x)` files may only exist inside a `tests/` folder — colocated tests are banned (no legal white-box path).
+- ✅ `checkout/tests/checkout.test.ts` → `checkout/index.ts`, `checkout/tests/fixture.ts`, `src/modules/auth/index.ts`
+- ❌ `checkout/tests/checkout.test.ts` → `checkout/lib/totals.ts`, `checkout/modules/taxes/index.ts`
+- ❌ `checkout/lib/totals.test.ts` existing at all
+- Rationale: if a test needs to fake a sub-module, the module's interface should accept the dependency (consumer-defined port type exported from the module's own entry point; structural typing means the test imports nothing from the sub-module). The urge to test an internal directly is the signal to promote it to a sub-module.
+
+**R5 — No cycles, any granularity.** File-level and module-level cycles are errors everywhere, including within one module. Exemption: a cycle in which **every** edge is `import type` is legal (erased at runtime, and mutually recursive types are legitimate). Note R6 already kills parent↔child cycles; R5's real work is sibling cycles and intra-module file cycles.
+
+**R6 — No upward imports.** Module code may never import (a) any ancestor module, any surface, or (b) any Root Scope file. Imports flow down (parent→child) and sideways (entry points), never up. Consequences: shared code lives in modules (e.g. a top-level `config` module), root scope is pure wiring, every module is a liftable subtree. Data flows up via return values/parameters, or shared types get pushed down into the child.
+
+**R7 — Structural grammar.** A `modules/` directory may only sit directly at a Module root or the source root; anywhere else (e.g. `checkout/lib/modules/`) is an error — not interpreted, not ignored. A Module may not be named `modules` or `tests` (`lib` is allowed). These keep sub-module enumeration one-`ls` cheap and regexes unambiguous.
+
+## Path aliases
+
+Wanted: root alias `@/*` → `src/*` (tsconfig `paths`), possibly plus a branded alias `@<package-name>/*` → `src/*` later. Start with `@/*` only (one spelling per import). **Fallback decision on record: if alias resolution proves very difficult with the chosen tooling, dropping aliases and going relative-only is acceptable.** Enforcement tooling must resolve the alias before applying path rules — a tool blind to the alias is blind to most sideways imports. Style: relative imports within a module, alias for anything outside.
+
+## Tooling research (verified 2026-07-11 against local clones)
+
+Local clones for reference: `/Users/dylanmozlowski/dev/dependency-cruiser`, `/Users/dylanmozlowski/dev/eslint-plugin-boundaries`.
+
+**Host-repo constraint: the eventual target repo uses oxlint + oxfmt, not ESLint.** Oxlint has ESLint-compatible JS-plugin support covering a subset of the ESLint rule API; compatibility of any given plugin is unverified until tested.
+
+**dependency-cruiser** — group matching (`$1`) captures in `from.path`, usable in `to.path`/`to.pathNot`; implementation (`src/utl/regex-util.mjs`, `extractGroups`) runs a **single greedy `.exec()`** — one capture value per dependency, no alternative splits. Consequence: "same innermost module" IS expressible (greedy capture of `^(src/modules/[^/]+(?:/modules/[^/]+)*)/`), but the ancestor ban and full sideways-visibility need *every* ancestor prefix simultaneously — **not expressible in one static rule at unbounded depth**. Workaround: config is a `.cjs` JS module, so generate depth-indexed rules in a loop (depth cap ~16). Native and exact for R5: `no-circular` + `dependencyTypesNot: ["type-only"]` (docs use exactly this example). Resolves tsconfig `paths` via `options.tsConfig`. CLI-only (no editor feedback). Structure-only checks (R7, test placement) are weak — dependency rules only fire on files participating in imports.
+
+**eslint-plugin-boundaries v4** — rewritten around standalone engine `@boundaries/elements` (separate package in the monorepo). Elements are matched by micromatch patterns (e.g. `modules/*`), form real hierarchies with `parents` chains, and dependencies get computed structural relationships: `internal`, `child`, `descendant`, `sibling`, `parent`, `ancestor`, `uncle`, `nephew` (see `packages/elements/src/Descriptor/Dependency/DependencyDescriptor.ts`). **Recursive same-type nesting is a tested first-class scenario** — integration fixtures use `.../modules/notification/modules/email/...` paths with populated parent chains (`packages/elements/src/__test__/describeElement.integration.spec.ts` ~line 343). Rule translation: allow `child`/`sibling`/`uncle`/`internal`; forbid `ancestor`/`parent` (R6), `descendant` beyond child (R2 grandchild case), `nephew` (R2 sibling-sub-module case). Plugin rules include `element-types`, `entry-point` (which files are importable from outside — R1), `no-private`. No cycle rule (R5 needs dependency-cruiser regardless). Risks to verify: oxlint jsPlugins compatibility (plugin uses settings + import resolution machinery); relationship value for top-level↔top-level modules (both have empty `parents` — sibling check requires non-null parents, so the relationship may be `null`; rules must handle it); `entry-point` rule config for "all root files" + alias resolution under oxlint.
+
+**Ruled out:** Nx and Turborepo `boundaries` (operate on real workspace packages with per-package tags — wrong unit, violates zero-config); Biome `noPrivateImports` (JSDoc per-symbol visibility, different model); oxlint built-in rules (nothing path-hierarchical); `eslint-plugin-project-structure` (unevaluated — parked).
+
+## Recommended stack (Option A) — what "implement the recommended stack" means
+
+1. Scaffold the proving-ground repo: `package.json` (pnpm), `tsconfig.json` (strict; `paths: {"@/*": ["./src/*"]}`), vitest for tests, oxlint + oxfmt to mirror the host repo.
+2. Build the example tree above (checkout/taxes/shipping/auth/logger + root `app.ts`), each module visibly deep (entry point delegating to internals), tests black-box per R4.
+3. **Experiment #1 — oxlint compatibility:** configure oxlint to load `eslint-plugin-boundaries` v4 as a JS plugin (check current oxlint docs for jsPlugins config syntax — unverified). Element descriptor: `{ type: "module", pattern: "modules/*", mode: "folder" }` (or v4 equivalent); rules allowing `internal/child/sibling/uncle` targets on entry points only, forbidding the rest. Verify: recursion depth ≥3, alias imports, top-level↔top-level (null relationship) semantics.
+4. If the plugin won't run under oxlint: **fallback A′** — write a thin custom oxlint JS rule that delegates hierarchy math to `@boundaries/elements` directly (~100 lines of glue; the engine is lint-tool-agnostic). If `@boundaries/elements` itself misbehaves, fallback B below.
+5. Rule 5 via dependency-cruiser either way: `.dependency-cruiser.cjs` with `no-circular` + `dependencyTypesNot: ["type-only"]`, `options.tsConfig` for the alias. Also add its entry-point/internals rules as a CI cross-check where expressible (they're depth-limited; that's acceptable for a cross-check).
+6. R4 placement + R7 grammar (stray `modules/`, reserved names): small custom checks — either part of the custom oxlint rule or a ~50-line node script in the lint pipeline (dependency-cruiser can't see import-less files).
+7. Scripts: `lint:boundaries` running the whole stack; a `check` umbrella with typecheck + tests.
+8. **Prove the rules bite** (completion criterion, from the inspiration skill): a violation suite — one fixture per rule per direction (R1 outsider→internals; R2 aunt→niece, root→grandchild, outsider→sibling-sub-module (`nephew`), grandchild entry from outside (`descendant`); R3 cross-module internals; R4 test→own internals, test→own sub-module, colocated test file; R5 value cycle sibling-level, file-level, plus a type-only cycle that must PASS; R6 child→ancestor entry, module→root-scope file; R7 stray `modules/`, module named `modules`/`tests`). Runner asserts: clean tree passes, each fixture fails with the expected rule, revert, passes again. A rules matrix README documents which tool catches which rule.
+9. Document the convention: `src/modules/README.md` (copy-me snippet + one paragraph per rule, discourage barrels) + pointer line from repo `CLAUDE.md`/`AGENTS.md` (per the inspiration skill).
+
+## Fallback stack (Option B) — dependency-cruiser only
+
+If both the plugin and `@boundaries/elements` fail: `.dependency-cruiser.cjs` generating depth-indexed rule sets in a loop (depths 1..16) for R1/R2/R3/R6; native `no-circular` for R5; separate node script for R4-placement/R7. Costs: depth cap, no editor feedback, hairy generated regexes, structural blind spots. Keeps everything in one battle-tested tool with zero oxlint coupling.
+
+## Implementation outcome (2026-07-12)
+
+Option A implemented in full; no fallback needed. `pnpm prove` runs the 17-fixture violation suite — all behave as expected; `pnpm check` is the umbrella. Findings that supersede or sharpen the research above:
+
+- **The plugin rewrite shipped under a new name.** "eslint-plugin-boundaries v4" was released as `@boundaries/eslint-plugin` **v7.0.2** (engine `@boundaries/elements` 3.0.1). Same architecture as researched: element descriptors, computed relationships, `boundaries/dependencies` policy rule (`element-types`/`entry-point` are deprecated shims).
+- **Experiment #1 verdict: the plugin runs under oxlint 1.73 `jsPlugins`, fully.** oxlint's JS-plugin runtime provides `context.settings`/`filename`/`physicalFilename`/`cwd`; the `.oxlintrc.json` `settings` key passes arbitrary plugin-namespaced keys through (JSON-serialized, deep-frozen). Alias resolution works via `"import/resolver": { "typescript": ... }` (eslint-module-utils loads `eslint-import-resolver-typescript` in-process). Recursion depth 3 (checkout→taxes→vat), alias imports, and `export … from` re-export edges all verified. `ESLINT_PLUGIN_BOUNDARIES_DEBUG=1` works for diagnosis.
+- **The root scope must itself be an element**: `{ "type": "root", "pattern": "src" }`. The `dependencies` rule analyzes no dependencies from files that match no descriptor, so root-scope files were invisible until classified. Bonus: the hierarchy gains a single top, top-level modules get a real parent, and the researched "null relationship between top-level modules" problem dissolves — everything reduces to relationship algebra (allow `internal`/`child`/`sibling`/`uncle` targets, entry points only; forbid `parent`/`ancestor`; default disallow). Pitfall: the root descriptor must use suffix matching (default `partialMatch: true`); with `partialMatch: false` it shadows the innermost-module walk and swallows every file. Consequent guard: no directory named `src` inside the tree (enforced by the structure script).
+- **`relationship.from`/`relationship.to` name each side's role** — `relationship.to: "child"` means *the target is the child*. The website doc table reads inverted; verified against `DependencyDescriptor.ts`. Policies here select on the target's role (`relationship.to`).
+- **`checkInternals: true` is required.** The `dependencies` rule skips same-element dependencies by default, which silently disables R4's internals ban (caught by the violation suite).
+- **Environment:** dependency-cruiser's bin refuses odd-numbered Node (25), so `scripts/depcruise.mjs` invokes its internal CLI module directly. TypeScript resolved to the native 7.0.2 compiler, which lacks the JS compiler API — dependency-cruiser then cruises 0 modules silently; pinned `typescript@^5.9`.
+- **Structure script owns more than planned:** R4 placement, R7 grammar (stray `modules/`, reserved names, loose files in `modules/`), plus the `src`-name guard; `tests/` folders are blessed only directly at a module root or the source root.
+
+## Open items (decide during implementation, low stakes)
+
+- Escape hatch policy (are `oxlint-disable` / depcruise-ignore comments acceptable? lean: allow standard disable comments — visible and greppable — but the violation suite must not use them).
+- Branded alias `@<package-name>/*` addition after `@/*` works.
+- Exact test-pattern list (`*.test.ts`, `*.test.tsx`, `*.spec.ts`, `*.spec.tsx`).
+- Whether `tests/` may contain subfolders (lean: yes, everything under `tests/` is a Test File).
+- Package manager for the proving ground assumed pnpm; adjust if the user prefers otherwise.
