@@ -17,7 +17,7 @@ export const fixtures = [
       "src/probe.ts": 'export { subtotal as probe } from "@/modules/checkout/lib/totals";\n',
     },
     expect: {
-      oxlint: /\[R1\/R2\]/,
+      oxlint: /root-level files/,
       depcruise: /r1-root-scope-entry-points-only/,
     },
   },
@@ -29,7 +29,7 @@ export const fixtures = [
         'export { subtotal as probe } from "@/modules/checkout/lib/totals";\n',
     },
     expect: {
-      oxlint: /\[R1\/R2\]/,
+      oxlint: /root-level files/,
       depcruise: /r1-no-foreign-internals-d1/,
     },
   },
@@ -41,7 +41,7 @@ export const fixtures = [
         'export { taxFor as probe } from "@/modules/checkout/modules/taxes";\n',
     },
     expect: {
-      oxlint: /\[R1\/R2\]/,
+      oxlint: /root-level files/,
     },
   },
   {
@@ -51,7 +51,7 @@ export const fixtures = [
       "src/probe.ts": 'export { taxFor as probe } from "@/modules/checkout/modules/taxes";\n',
     },
     expect: {
-      oxlint: /\[R1\/R2\]/,
+      oxlint: /root-level files/,
       depcruise: /r1-root-scope-entry-points-only/,
     },
   },
@@ -63,7 +63,7 @@ export const fixtures = [
         'export { vatRate as probe } from "../../taxes/modules/vat";\n',
     },
     expect: {
-      oxlint: /\[R1\/R2\]/,
+      oxlint: /root-level files/,
     },
   },
   {
@@ -74,7 +74,7 @@ export const fixtures = [
         'export { vatRate as probe } from "./modules/taxes/modules/vat";\n',
     },
     expect: {
-      oxlint: /\[R1\/R2\]/,
+      oxlint: /root-level files/,
     },
   },
   {
@@ -85,7 +85,7 @@ export const fixtures = [
         'export { subtotal as probe } from "../lib/totals";\n',
     },
     expect: {
-      oxlint: /\[R4\]/,
+      oxlint: /black-box/,
     },
   },
   {
@@ -96,7 +96,7 @@ export const fixtures = [
         'export { taxFor as probe } from "../modules/taxes";\n',
     },
     expect: {
-      oxlint: /\[R4\]/,
+      oxlint: /black-box/,
     },
   },
   {
@@ -161,7 +161,7 @@ export const fixtures = [
         'export { checkout as probe } from "../../../index";\n',
     },
     expect: {
-      oxlint: /\[R6\]/,
+      oxlint: /upward import/,
       depcruise: /r6-no-ancestor-import-d1/,
     },
   },
@@ -172,7 +172,7 @@ export const fixtures = [
       "src/modules/auth/lib/probe.ts": 'export { main as probe } from "@/app";\n',
     },
     expect: {
-      oxlint: /\[R6\]/,
+      oxlint: /upward import/,
       depcruise: /r6-no-root-scope-import/,
     },
   },

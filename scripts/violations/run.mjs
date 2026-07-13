@@ -4,8 +4,8 @@
  * Asserts, in order:
  *   1. the clean tree passes every enforcement tool;
  *   2. each fixture, once applied, makes exactly the expected tool(s) fail
- *      with the expected rule tag (or keeps everything green for `passes`
- *      fixtures);
+ *      with the expected error message (or keeps everything green for
+ *      `passes` fixtures);
  *   3. after reverting the fixture, the exercised tools pass again;
  *   4. the fully reverted tree passes every tool.
  */
@@ -20,7 +20,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 
 const TOOLS = {
   oxlint: ["node_modules/.bin/oxlint"],
-  depcruise: ["node", "scripts/depcruise.mjs", "src"],
+  depcruise: ["node_modules/.bin/depcruise", "src"],
   structure: ["node", "scripts/check-structure.mjs"],
 };
 

@@ -4,9 +4,11 @@ A small demo tree plus enforcement tooling plus a violation suite proving that t
 **Recursive Deep Modules** convention can be enforced from paths alone, at unbounded
 nesting depth, with zero per-module configuration.
 
-- [CONTEXT.md](./CONTEXT.md) — the vocabulary (Module, Entry Point, Internals, …)
+- [MODULE-BOUNDARIES.md](./MODULE-BOUNDARIES.md) — the convention itself: the portable,
+  codebase-agnostic doc that error messages point to (rules, vocabulary, fix guidance).
+  This is the file a codebase adopting the convention would carry at its package root.
+- [CONTEXT.md](./CONTEXT.md) — the design vocabulary for this proving ground
 - [DESIGN.md](./DESIGN.md) — settled rules, tooling research, implementation plan and outcome
-- [src/modules/README.md](./src/modules/README.md) — the convention itself (copy-me + one paragraph per rule)
 
 ## Stack
 
@@ -39,7 +41,7 @@ pnpm prove            # violation suite: every rule fires, tree is clean again a
 
 `pnpm prove` applies 17 fixtures (one per rule per direction, from
 [scripts/violations/fixtures.mjs](./scripts/violations/fixtures.mjs)) to the clean tree
-and asserts the expected tool fails with the expected rule tag — including one
+and asserts the expected tool fails with the expected error message — including one
 must-pass fixture proving type-only cycles are legal.
 
 ## How enforcement works
@@ -64,8 +66,7 @@ dependencies by default, which R4 needs) and the `import/resolver: typescript` s
 
 ## Environment notes
 
-- Node 25 (odd release): dependency-cruiser's bin refuses it, so
-  [scripts/depcruise.mjs](./scripts/depcruise.mjs) calls its internal CLI directly.
-  Drop the wrapper on an even-numbered Node.
+- Node 24 (see [.nvmrc](./.nvmrc)): dependency-cruiser follows the Node release cycle
+  and its CLI refuses odd-numbered releases, so stay on an even-numbered Node.
 - typescript is pinned to 5.9.x: dependency-cruiser needs the JS compiler API, which
   the native TS 7 compiler doesn't ship (it silently cruises 0 modules).

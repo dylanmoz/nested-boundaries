@@ -10,7 +10,7 @@
     "lint": "oxlint",
     "fmt": "oxfmt",
     "lint:structure": "node scripts/check-structure.mjs",
-    "lint:cycles": "node scripts/depcruise.mjs src",
+    "lint:cycles": "depcruise src",
     "lint:boundaries": "pnpm lint && pnpm lint:cycles && pnpm lint:structure",
     "check": "pnpm typecheck && pnpm test && pnpm lint:boundaries",
     "prove": "node scripts/violations/run.mjs"

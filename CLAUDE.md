@@ -1,7 +1,7 @@
 # package-boundaries
 
 Proving ground for the Recursive Deep Modules convention. **Read
-[src/modules/README.md](./src/modules/README.md) before adding or moving any file under
+[MODULE-BOUNDARIES.md](./MODULE-BOUNDARIES.md) before adding or moving any file under
 `src/`** — module boundaries are enforced from paths alone (entry points, visibility,
 black-box tests, no cycles, no upward imports).
 

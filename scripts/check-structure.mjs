@@ -127,7 +127,9 @@ if (violations.length > 0) {
   for (const violation of violations) {
     console.error(`  error ${violation}`);
   }
-  console.error(`\nx ${violations.length} structural violation(s) under ${SOURCE_ROOT}/`);
+  console.error(
+    `\nx ${violations.length} structural violation(s) under ${SOURCE_ROOT}/ — see MODULE-BOUNDARIES.md`,
+  );
   process.exit(1);
 }
 console.log(`✔ no structural violations found under ${SOURCE_ROOT}/`);

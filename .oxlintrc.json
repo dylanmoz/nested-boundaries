@@ -1,186 +1,141 @@
 {
+  // Boundary enforcement for the Recursive Deep Modules convention.
+  // The rules and vocabulary (Module, Entry Point, Internals, Home Module,
+  // ...) are documented in MODULE-BOUNDARIES.md at the package root.
+  //
+  // How this works: @boundaries/eslint-plugin (loaded below as an
+  // ESLint-compatible JS plugin under the alias "boundaries") classifies every
+  // file into an "element" using the descriptors in settings, resolves every
+  // import, and computes the structural relationship between importer and
+  // target (internal / child / sibling / uncle / parent / ancestor /
+  // descendant / nephew — "the target is the importer's X"). The
+  // "boundaries/dependencies" rule then walks the policy list top to bottom;
+  // EVERY policy is evaluated and THE LAST ONE THAT MATCHES DECIDES. If none
+  // matches, `default` applies. So: broad allows first, targeted overrides
+  // last.
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "jsPlugins": [
-    {
-      "name": "boundaries",
-      "specifier": "@boundaries/eslint-plugin"
-    }
-  ],
-  "ignorePatterns": [
-    "node_modules/**",
-    "violations/**"
-  ],
+  "jsPlugins": [{ "name": "boundaries", "specifier": "@boundaries/eslint-plugin" }],
+  "ignorePatterns": ["node_modules/**"],
   "settings": {
+    // Element descriptors: how file paths map to elements. Patterns are
+    // micromatch, matched against path suffixes right-to-left, so the
+    // INNERMOST modules/<name> match wins (that is a file's Home Module) and
+    // every enclosing match above it becomes a parent. This is what makes the
+    // convention work at unbounded nesting depth with two descriptors.
     "boundaries/elements": [
-      {
-        "type": "module",
-        "pattern": "modules/*",
-        "capture": [
-          "moduleName"
-        ]
-      },
-      {
-        "type": "root",
-        "pattern": "src"
-      }
+      { "type": "module", "pattern": "modules/*", "capture": ["moduleName"] },
+      // The source root is itself an element. Two reasons:
+      // 1. the dependencies rule analyzes no imports from unclassified files,
+      //    so root-scope files like src/app.ts would otherwise be unchecked;
+      // 2. it gives every top-level module a common parent, so the same
+      //    relationship algebra covers the whole tree with no special cases.
+      // Must stay suffix-matched (no "partialMatch": false): a full-path
+      // pattern would out-compete the innermost-module match and swallow
+      // every file. scripts/check-structure.mjs bans directories named "src"
+      // inside the tree to keep this suffix unambiguous.
+      { "type": "root", "pattern": "src" }
     ],
-    "boundaries/include": [
-      "src/**/*"
-    ],
+    "boundaries/include": ["src/**/*"],
+    // Use the modern handlebars message templating and skip legacy-syntax
+    // detection work.
     "boundaries/legacy-templates": false,
     "boundaries/legacy-warnings": false,
-    "import/resolver": {
-      "typescript": {
-        "project": "./tsconfig.json"
-      }
-    }
+    // Resolve the @/* path alias (tsconfig.json "paths") before applying
+    // policies. Without a resolver, alias imports look like unresolvable
+    // external packages and every policy below would wave them through.
+    "import/resolver": { "typescript": { "project": "./tsconfig.json" } }
   },
   "rules": {
     "boundaries/dependencies": [
       "error",
       {
+        // Anything not explicitly allowed below is an error.
         "default": "disallow",
+        // Without this the rule skips same-module imports entirely, which
+        // would silently disable the black-box-test policies below.
         "checkInternals": true,
-        "message": "[R1/R2] {{from.element.path}} may not import {{to.element.path}}/{{to.element.fileInternalPath}} — only entry points of modules visible from the importing file are importable",
+        // Message for imports rejected by `default` (no policy matched):
+        // reaching into a module's subfolders, or importing a module that is
+        // not visible from the importing file.
+        "message": "Blocked import of '{{to.element.path}}/{{to.element.fileInternalPath}}' from '{{from.element.path}}/{{from.element.fileInternalPath}}'. Only a module's root-level files (its entry points) may be imported, and only from inside the directory subtree that owns the module's modules/ folder. Import the entry point of the nearest visible module instead. See MODULE-BOUNDARIES.md.",
         "policies": [
+          // npm packages and node builtins are always importable.
+          { "allow": { "to": { "module": { "origin": ["external", "core"] } } } },
+
+          // Files outside src/ (configs, scripts) are not classified; leave
+          // imports between them alone.
           {
             "allow": {
-              "to": {
-                "module": {
-                  "origin": [
-                    "external",
-                    "core"
-                  ]
-                }
-              }
+              "from": { "element": { "isUnknown": true } },
+              "to": { "element": { "isUnknown": true } }
             }
           },
+
+          // Intra-module freedom: files sharing a Home Module import each
+          // other freely. (Test-file exceptions are carved out further down.)
+          { "allow": { "dependency": { "relationship": { "to": "internal" } } } },
+
+          // A module may import its direct sub-modules...
+          // fileInternalPath "*" means "root-level file of the target module"
+          // (micromatch * cannot cross a slash) — this is the entry-point
+          // boundary: subfolder files never match, so they are never allowed.
           {
             "allow": {
-              "from": {
-                "element": {
-                  "isUnknown": true
-                }
-              },
-              "to": {
-                "element": {
-                  "isUnknown": true
-                }
-              }
+              "dependency": { "relationship": { "to": "child" } },
+              "to": { "element": { "fileInternalPath": "*" } }
             }
           },
+
+          // ...its sibling modules (same modules/ folder)...
           {
             "allow": {
-              "dependency": {
-                "relationship": {
-                  "to": "internal"
-                }
-              }
+              "dependency": { "relationship": { "to": "sibling" } },
+              "to": { "element": { "fileInternalPath": "*" } }
             }
           },
+
+          // ...and "uncles": siblings of any ancestor. This is how deeply
+          // nested code reaches top-level modules like logger.
+          // Everything else (nephew = a sibling's sub-module, descendant =
+          // own grandchild, or no relationship at all) stays forbidden via
+          // `default`.
           {
             "allow": {
-              "dependency": {
-                "relationship": {
-                  "to": "child"
-                }
-              },
-              "to": {
-                "element": {
-                  "fileInternalPath": "*"
-                }
-              }
+              "dependency": { "relationship": { "to": "uncle" } },
+              "to": { "element": { "fileInternalPath": "*" } }
             }
           },
+
+          // OVERRIDE: never import upward — not an ancestor module, not the
+          // root scope — even though ancestors' entry points would be
+          // "visible" by the rules above.
           {
+            "disallow": { "dependency": { "relationship": { "to": ["parent", "ancestor"] } } },
+            "message": "Blocked upward import: '{{from.element.path}}/{{from.element.fileInternalPath}}' imports its ancestor '{{to.element.path}}/{{to.element.fileInternalPath}}'. Imports flow down into sub-modules and sideways to visible modules, never up. Pass data up through return values, or move the shared code into a module both sides can see. See MODULE-BOUNDARIES.md.",
+          },
+
+          // OVERRIDE: tests are black-box. A file inside a module's tests/
+          // folder may not import the module's internals or sub-modules.
+          {
+            "from": { "element": { "fileInternalPath": "tests/**" } },
+            "disallow": { "dependency": { "relationship": { "to": ["internal", "child"] } } },
+            "message": "Blocked white-box import: tests are black-box, so a test may import its module's entry points, sibling files in the same tests/ folder, and visible outside modules — never its module's internals or sub-modules. Need this import? Promote the internal to a sub-module, or inject the dependency through the entry point. See MODULE-BOUNDARIES.md.",
+          },
+
+          // OVERRIDE: nothing imports test files...
+          {
+            "disallow": { "to": { "element": { "fileInternalPath": "tests/**" } } },
+            "message": "Blocked import of a test file: files inside a tests/ folder may only be imported by sibling test files in the same folder. See MODULE-BOUNDARIES.md.",
+          },
+
+          // ...except a test importing its own module's entry points ("*")
+          // or its sibling test files ("tests/**"). Being last, this wins
+          // over the two disallows above for exactly these two cases.
+          {
+            "from": { "element": { "fileInternalPath": "tests/**" } },
             "allow": {
-              "dependency": {
-                "relationship": {
-                  "to": "sibling"
-                }
-              },
-              "to": {
-                "element": {
-                  "fileInternalPath": "*"
-                }
-              }
-            }
-          },
-          {
-            "allow": {
-              "dependency": {
-                "relationship": {
-                  "to": "uncle"
-                }
-              },
-              "to": {
-                "element": {
-                  "fileInternalPath": "*"
-                }
-              }
-            }
-          },
-          {
-            "disallow": {
-              "dependency": {
-                "relationship": {
-                  "to": [
-                    "parent",
-                    "ancestor"
-                  ]
-                }
-              }
-            },
-            "message": "[R6] upward import: module code may never import an ancestor module or the root scope — pass data down instead"
-          },
-          {
-            "from": {
-              "element": {
-                "fileInternalPath": "tests/**"
-              }
-            },
-            "disallow": {
-              "dependency": {
-                "relationship": {
-                  "to": [
-                    "internal",
-                    "child"
-                  ]
-                }
-              }
-            },
-            "message": "[R4] black-box tests: a test may not import its home module's internals or sub-modules — only its entry points"
-          },
-          {
-            "disallow": {
-              "to": {
-                "element": {
-                  "fileInternalPath": "tests/**"
-                }
-              }
-            },
-            "message": "[R4] test files are only importable from sibling test files in the same tests/ folder"
-          },
-          {
-            "from": {
-              "element": {
-                "fileInternalPath": "tests/**"
-              }
-            },
-            "allow": {
-              "dependency": {
-                "relationship": {
-                  "to": "internal"
-                }
-              },
-              "to": {
-                "element": {
-                  "fileInternalPath": [
-                    "*",
-                    "tests/**"
-                  ]
-                }
-              }
+              "dependency": { "relationship": { "to": "internal" } },
+              "to": { "element": { "fileInternalPath": ["*", "tests/**"] } }
             }
           }
         ]
