@@ -102,7 +102,7 @@ If both the plugin and `@boundaries/elements` fail: `.dependency-cruiser.cjs` ge
 
 ## Implementation outcome (2026-07-12)
 
-Option A implemented in full; no fallback needed. `pnpm prove` runs the 17-fixture violation suite — all behave as expected; `pnpm check` is the umbrella. Findings that supersede or sharpen the research above:
+Option A implemented in full; no fallback needed. `pnpm prove` runs the 22-fixture violation suite — all behave as expected; `pnpm check` is the umbrella. Findings that supersede or sharpen the research above:
 
 - **The plugin rewrite shipped under a new name.** "eslint-plugin-boundaries v4" was released as `@boundaries/eslint-plugin` **v7.0.2** (engine `@boundaries/elements` 3.0.1). Same architecture as researched: element descriptors, computed relationships, `boundaries/dependencies` policy rule (`element-types`/`entry-point` are deprecated shims).
 - **Experiment #1 verdict: the plugin runs under oxlint 1.73 `jsPlugins`, fully.** oxlint's JS-plugin runtime provides `context.settings`/`filename`/`physicalFilename`/`cwd`; the `.oxlintrc.json` `settings` key passes arbitrary plugin-namespaced keys through (JSON-serialized, deep-frozen). Alias resolution works via `"import/resolver": { "typescript": ... }` (eslint-module-utils loads `eslint-import-resolver-typescript` in-process). Recursion depth 3 (checkout→taxes→vat), alias imports, and `export … from` re-export edges all verified. `ESLINT_PLUGIN_BOUNDARIES_DEBUG=1` works for diagnosis.
@@ -112,6 +112,7 @@ Option A implemented in full; no fallback needed. `pnpm prove` runs the 17-fixtu
 - **Environment:** dependency-cruiser's bin follows the Node release cycle and refuses odd-numbered Node releases (initially hit on Node 25; resolved by moving to Node 24, pinned in `.nvmrc` — a wrapper that bypassed the version gate existed briefly and was removed). TypeScript resolved to the native 7.0.2 compiler, which lacks the JS compiler API — dependency-cruiser then cruises 0 modules silently; pinned `typescript@^5.9`.
 - **Structure script owns more than planned:** R4 placement, R7 grammar (stray `modules/`, reserved names, loose files in `modules/`), plus the `src`-name guard; `tests/` folders are blessed only directly at a module root or the source root.
 - **Convention doc moved and renamed** (deviation from step 9): it lives at `MODULE-BOUNDARIES.md` at the package root, not `src/modules/README.md`, and is written codebase-agnostic and self-contained (vocabulary inlined, fix guidance per rule) — it is the portable artifact a host codebase carries, and the file every enforcement error message points to.
+- **ESLint parity (2026-07-13):** the same policy stack also runs under ESLint natively — `eslint.config.mjs` parses `.oxlintrc.json` (JSONC) and lifts out `settings` + the `boundaries/dependencies` rule, so the two linters share one source of truth and cannot drift. ESLint 10 + `@typescript-eslint/parser`; the violation suite asserts every boundary fixture is caught by both linters with the same message. Host codebases can adopt with either linter (or both); dependency-cruiser and the structure script are linter-agnostic.
 
 ## Open items (decide during implementation, low stakes)
 

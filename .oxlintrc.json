@@ -3,6 +3,10 @@
   // The rules and vocabulary (Module, Entry Point, Internals, Home Module,
   // ...) are documented in MODULE-BOUNDARIES.md at the package root.
   //
+  // This file is the single source of truth for the policy stack: oxlint
+  // consumes it directly, and eslint.config.mjs parses it to run the same
+  // plugin with the same settings and rule options under ESLint.
+  //
   // How this works: @boundaries/eslint-plugin (loaded below as an
   // ESLint-compatible JS plugin under the alias "boundaries") classifies every
   // file into an "element" using the descriptors in settings, resolves every

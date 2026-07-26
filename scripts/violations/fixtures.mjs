@@ -5,6 +5,10 @@
  * `passes: true` must leave every tool green (the legality proof for
  * type-only cycles).
  *
+ * oxlint and eslint expectations are always paired with the same regex: both
+ * linters run the identical policy stack (eslint.config.mjs lifts it out of
+ * .oxlintrc.json), and the suite proves the parity holds.
+ *
  * Probe files use re-export one-liners (`export { x } from "target"`) so they
  * introduce a dependency edge without tripping unrelated lint rules.
  */
@@ -18,6 +22,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /root-level files/,
+      eslint: /root-level files/,
       depcruise: /r1-root-scope-entry-points-only/,
     },
   },
@@ -30,6 +35,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /root-level files/,
+      eslint: /root-level files/,
       depcruise: /r1-no-foreign-internals-d1/,
     },
   },
@@ -42,6 +48,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /root-level files/,
+      eslint: /root-level files/,
     },
   },
   {
@@ -52,6 +59,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /root-level files/,
+      eslint: /root-level files/,
       depcruise: /r1-root-scope-entry-points-only/,
     },
   },
@@ -64,6 +72,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /root-level files/,
+      eslint: /root-level files/,
     },
   },
   {
@@ -75,6 +84,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /root-level files/,
+      eslint: /root-level files/,
     },
   },
   {
@@ -86,6 +96,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /black-box/,
+      eslint: /black-box/,
     },
   },
   {
@@ -97,6 +108,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /black-box/,
+      eslint: /black-box/,
     },
   },
   {
@@ -107,6 +119,26 @@ export const fixtures = [
     },
     expect: {
       structure: /\[R4\].*colocated\.test\.ts/,
+    },
+  },
+  {
+    id: "r4-colocated-test-at-module-root",
+    description: "a test-pattern file sits at a Module root instead of in tests/",
+    files: {
+      "src/modules/checkout/root-colocated.test.ts": "export {};\n",
+    },
+    expect: {
+      structure: /\[R4\].*root-colocated\.test\.ts/,
+    },
+  },
+  {
+    id: "r4-stray-tests-dir",
+    description: "a tests/ folder sits inside a module's internals",
+    files: {
+      "src/modules/checkout/lib/tests/probe.test.ts": "export {};\n",
+    },
+    expect: {
+      structure: /\[R4\].*lib\/tests/,
     },
   },
   {
@@ -162,6 +194,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /upward import/,
+      eslint: /upward import/,
       depcruise: /r6-no-ancestor-import-d1/,
     },
   },
@@ -173,6 +206,7 @@ export const fixtures = [
     },
     expect: {
       oxlint: /upward import/,
+      eslint: /upward import/,
       depcruise: /r6-no-root-scope-import/,
     },
   },
@@ -204,6 +238,36 @@ export const fixtures = [
     },
     expect: {
       structure: /\[R7\].*named "tests"/,
+    },
+  },
+  {
+    id: "r7-loose-code-in-modules-dir",
+    description: "a loose code file sits directly inside a modules/ directory",
+    files: {
+      "src/modules/loose.ts": "export const loose = true;\n",
+    },
+    expect: {
+      structure: /\[R7\].*only Module directories/,
+    },
+  },
+  {
+    id: "r7-modules-inside-tests",
+    description: "a modules/ directory sits inside a tests/ folder",
+    files: {
+      "src/modules/checkout/tests/modules/probe.ts": "export const probe = true;\n",
+    },
+    expect: {
+      structure: /\[R7\].*inside a tests\/ folder/,
+    },
+  },
+  {
+    id: "r7-dir-named-src",
+    description: 'a directory inside the source tree is named "src"',
+    files: {
+      "src/modules/checkout/lib/src/probe.ts": "export const probe = true;\n",
+    },
+    expect: {
+      structure: /\[R7\].*named "src"/,
     },
   },
 ];

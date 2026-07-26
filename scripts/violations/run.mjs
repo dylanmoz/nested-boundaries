@@ -20,6 +20,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 
 const TOOLS = {
   oxlint: ["node_modules/.bin/oxlint"],
+  eslint: ["node_modules/.bin/eslint", "src"],
   depcruise: ["node_modules/.bin/depcruise", "src"],
   structure: ["node", "scripts/check-structure.mjs"],
 };
