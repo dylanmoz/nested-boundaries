@@ -3,6 +3,27 @@
   "version": "0.1.0",
   "description": "Enforce the Recursive Deep Modules convention from paths alone: nested module boundaries for ESLint and oxlint, plus cycle detection and structural checks.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dylanmoz/nested-boundaries.git",
+    "directory": "packages/nested-boundaries"
+  },
+  "homepage": "https://github.com/dylanmoz/nested-boundaries#readme",
+  "bugs": "https://github.com/dylanmoz/nested-boundaries/issues",
+  "keywords": [
+    "eslint",
+    "eslint-plugin",
+    "oxlint",
+    "boundaries",
+    "module-boundaries",
+    "architecture",
+    "dependency-cruiser",
+    "deep-modules",
+    "encapsulation"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "bin": {
     "nested-boundaries": "./dist/cli.js"
   },
@@ -22,7 +43,8 @@
     "./dependency-cruiser": {
       "types": "./dist/dependency-cruiser.d.ts",
       "default": "./dist/dependency-cruiser.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -32,6 +54,22 @@
   "dependencies": {
     "@boundaries/eslint-plugin": "^7.0.2",
     "eslint-import-resolver-typescript": "^4.4.5"
+  },
+  "peerDependencies": {
+    "dependency-cruiser": ">=16",
+    "eslint": ">=9",
+    "oxlint": ">=1.73"
+  },
+  "peerDependenciesMeta": {
+    "dependency-cruiser": {
+      "optional": true
+    },
+    "eslint": {
+      "optional": true
+    },
+    "oxlint": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^26.1.1",

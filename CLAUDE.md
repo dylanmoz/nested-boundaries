@@ -1,4 +1,4 @@
-# package-boundaries
+# nested-boundaries (monorepo)
 
 Monorepo for `nested-boundaries` — the Recursive Deep Modules convention as an npm
 package (lint rule for ESLint + oxlint, dependency-cruiser preset, `check-structure`

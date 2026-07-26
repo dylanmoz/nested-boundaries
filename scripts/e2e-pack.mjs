@@ -28,14 +28,23 @@ function fail(message) {
   process.exit(1);
 }
 
+// Scratch state, removed on every exit path — success, fail(), or an
+// uncaught throw from a spawned tool.
+let scratch;
+let tarball;
+process.on("exit", () => {
+  if (scratch) fs.rmSync(scratch, { recursive: true, force: true });
+  if (tarball) fs.rmSync(tarball, { force: true });
+});
+
 // 1. Pack the tarball.
 const packOutput = run("pnpm", ["pack"], PKG_DIR).trim();
-const tarball = path.join(PKG_DIR, path.basename(packOutput.split("\n").at(-1)));
+tarball = path.join(PKG_DIR, path.basename(packOutput.split("\n").at(-1)));
 if (!fs.existsSync(tarball)) fail(`pack produced no tarball (got: ${packOutput})`);
 console.log(`✔ packed ${path.basename(tarball)}`);
 
 // 2. Scratch adopter: the demo, minus its workspace wiring.
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nested-boundaries-e2e-"));
+scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nested-boundaries-e2e-"));
 for (const entry of [
   "src",
   "tsconfig.json",
@@ -88,7 +97,4 @@ for (const [name, command, args] of [checks[0], checks[1]]) {
   console.log(`✔ ${name} catches the probe violation through the tarball`);
 }
 
-// 6. Clean up.
-fs.rmSync(scratch, { recursive: true, force: true });
-fs.rmSync(tarball, { force: true });
 console.log("\n✔ e2e: the packed tarball delivers the full adopter flow");

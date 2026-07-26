@@ -84,8 +84,8 @@ home module's internals or sub-modules. The source root is no exception: a
 may import root-scope files and sibling test files, never a top-level module
 (top-level modules are the root scope's sub-modules, each tested by its own
 `tests/`). Test-pattern files
-(`*.test.ts(x)`, `*.spec.ts(x)`) may only exist inside a `tests/` folder — no
-colocated tests. _Blocked?_ The urge to test an internal directly is the
+(`*.test.*` / `*.spec.*`, any ts/js extension) may only exist inside a
+`tests/` folder — no colocated tests. _Blocked?_ The urge to test an internal directly is the
 signal to promote it to a sub-module with its own `tests/`. To fake a
 dependency, have the module's interface accept it (a port type exported from
 the entry point) instead of reaching inside.

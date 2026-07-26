@@ -95,7 +95,9 @@ contract: boundaries come from where files sit.
 - ESLint ≥ 9 (flat config) and/or oxlint ≥ 1.73. Note oxlint's JS-plugin support is
   alpha — behavior differences between the two linters are oxlint bugs, and this
   package's own test suite runs every check under both.
-- Node 24+ recommended; dependency-cruiser's CLI refuses odd-numbered Node releases.
+- Node ≥ 20. One caveat: dependency-cruiser's own CLI refuses odd-numbered Node
+  releases (21, 23, 25, …), so run the cycles check on an even release; nothing else
+  in this package cares.
 
 ## How it works (short version)
 

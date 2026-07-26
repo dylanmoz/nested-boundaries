@@ -1,11 +1,11 @@
 {
-  "name": "package-boundaries",
+  "name": "nested-boundaries-monorepo",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "pnpm --filter nested-boundaries build",
-    "check": "pnpm build && pnpm --filter nested-boundaries test && pnpm --filter nested-boundaries-demo check",
+    "check": "pnpm --filter nested-boundaries test && pnpm --filter nested-boundaries-demo check",
     "prove": "pnpm build && node scripts/violations/run.mjs",
     "e2e": "pnpm build && node scripts/e2e-pack.mjs",
     "fmt": "oxfmt"

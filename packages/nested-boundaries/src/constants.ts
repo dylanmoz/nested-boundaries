@@ -13,8 +13,12 @@ export const TESTS_DIR = "tests";
 /** Default source root, relative to the adopter's working directory. */
 export const SOURCE_ROOT = "src";
 
-/** Files the convention treats as tests regardless of location. */
-export const TEST_FILE_PATTERN = /\.(test|spec)\.tsx?$/;
+/**
+ * Files the convention treats as tests regardless of location. Covers the
+ * same extensions as CODE_FILE_PATTERN so a colocated `foo.test.js` cannot
+ * slip past the placement check in a mixed tree.
+ */
+export const TEST_FILE_PATTERN = /\.(test|spec)\.(ts|tsx|js|jsx|mjs|cjs)$/;
 
 /** Files that count as code when policing the contents of a modules/ dir. */
 export const CODE_FILE_PATTERN = /\.(ts|tsx|js|jsx|mjs|cjs)$/;

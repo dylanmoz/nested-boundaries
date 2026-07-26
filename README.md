@@ -1,4 +1,4 @@
-# package-boundaries — home of `nested-boundaries`
+# nested-boundaries
 
 Monorepo for [**nested-boundaries**](./packages/nested-boundaries/README.md): the
 Recursive Deep Modules convention (fractally nested modules, boundaries enforced from
