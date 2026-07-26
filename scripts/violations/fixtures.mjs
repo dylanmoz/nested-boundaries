@@ -1,13 +1,13 @@
 /**
- * One fixture per rule per direction (DESIGN.md step 8). Each fixture is an
- * overlay of file contents applied to the clean tree; `expect` names every
- * tool that must fail and a regex its output must match. A fixture with
- * `passes: true` must leave every tool green (the legality proof for
- * type-only cycles).
+ * One fixture per rule per direction. Each fixture is an overlay of file
+ * contents applied to the clean demo tree (paths relative to demo/); `expect`
+ * names every tool that must fail and a regex its output must match. A
+ * fixture with `passes: true` must leave every tool green (the legality
+ * proof for type-only cycles).
  *
  * oxlint and eslint expectations are always paired with the same regex: both
- * linters run the identical policy stack (eslint.config.mjs lifts it out of
- * .oxlintrc.json), and the suite proves the parity holds.
+ * linters run the identical nested-boundaries plugin with its baked-in
+ * policies, and the suite proves the parity holds.
  *
  * Probe files use re-export one-liners (`export { x } from "target"`) so they
  * introduce a dependency edge without tripping unrelated lint rules.
@@ -23,7 +23,6 @@ export const fixtures = [
     expect: {
       oxlint: /root-level files/,
       eslint: /root-level files/,
-      depcruise: /r1-root-scope-entry-points-only/,
     },
   },
   {
@@ -36,7 +35,6 @@ export const fixtures = [
     expect: {
       oxlint: /root-level files/,
       eslint: /root-level files/,
-      depcruise: /r1-no-foreign-internals-d1/,
     },
   },
   {
@@ -60,7 +58,6 @@ export const fixtures = [
     expect: {
       oxlint: /root-level files/,
       eslint: /root-level files/,
-      depcruise: /r1-root-scope-entry-points-only/,
     },
   },
   {
@@ -158,7 +155,7 @@ export const fixtures = [
       ].join("\n"),
     },
     expect: {
-      depcruise: /r5-no-circular/,
+      depcruise: /no-cycles/,
     },
   },
   {
@@ -171,7 +168,7 @@ export const fixtures = [
         'import { a } from "./cycle-a";\nexport const b: number = a + 1;\n',
     },
     expect: {
-      depcruise: /r5-no-circular/,
+      depcruise: /no-cycles/,
     },
   },
   {
@@ -195,7 +192,6 @@ export const fixtures = [
     expect: {
       oxlint: /upward import/,
       eslint: /upward import/,
-      depcruise: /r6-no-ancestor-import-d1/,
     },
   },
   {
@@ -207,7 +203,6 @@ export const fixtures = [
     expect: {
       oxlint: /upward import/,
       eslint: /upward import/,
-      depcruise: /r6-no-root-scope-import/,
     },
   },
   {

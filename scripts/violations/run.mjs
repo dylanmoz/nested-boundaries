@@ -16,25 +16,27 @@ import process from "node:process";
 
 import { fixtures } from "./fixtures.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+// The suite runs every tool exactly like an adopter: from inside demo/,
+// using demo's own bins and configs, with the plugin consumed by package name.
+const DEMO = path.resolve(import.meta.dirname, "../../demo");
 
 const TOOLS = {
   oxlint: ["node_modules/.bin/oxlint"],
   eslint: ["node_modules/.bin/eslint", "src"],
   depcruise: ["node_modules/.bin/depcruise", "src"],
-  structure: ["node", "scripts/check-structure.mjs"],
+  structure: ["node_modules/.bin/nested-boundaries", "check-structure"],
 };
 
 function runTool(name) {
   const [command, ...args] = TOOLS[name];
-  const result = spawnSync(command, args, { cwd: ROOT, encoding: "utf8" });
+  const result = spawnSync(command, args, { cwd: DEMO, encoding: "utf8" });
   return { exitCode: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 }
 
 function applyFixture(fixture) {
   const undo = [];
   for (const [relPath, content] of Object.entries(fixture.files)) {
-    const absPath = path.join(ROOT, relPath);
+    const absPath = path.join(DEMO, relPath);
     const original = fs.existsSync(absPath) ? fs.readFileSync(absPath, "utf8") : null;
     undo.push({ absPath, original });
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
@@ -47,7 +49,7 @@ function revertFixture(undo) {
   for (const { absPath, original } of undo) {
     if (original === null) {
       fs.rmSync(absPath);
-      removeEmptyDirsUpTo(path.dirname(absPath), path.join(ROOT, "src"));
+      removeEmptyDirsUpTo(path.dirname(absPath), path.join(DEMO, "src"));
     } else {
       fs.writeFileSync(absPath, original);
     }
@@ -80,7 +82,7 @@ if (!assertClean("baseline (clean tree)")) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log("✔ baseline: clean tree passes oxlint, depcruise, structure\n");
+console.log("✔ baseline: clean demo tree passes oxlint, eslint, depcruise, structure\n");
 
 for (const fixture of fixtures) {
   const undo = applyFixture(fixture);

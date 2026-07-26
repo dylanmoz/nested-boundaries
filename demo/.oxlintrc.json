@@ -1,0 +1,9 @@
+{
+  // The complete oxlint wiring for nested-boundaries: load the plugin, turn
+  // on the rule. All convention settings and policies ship inside the plugin.
+  "jsPlugins": [{ "name": "nested-boundaries", "specifier": "nested-boundaries" }],
+  "ignorePatterns": ["node_modules/**"],
+  "rules": {
+    "nested-boundaries/imports": "error"
+  }
+}

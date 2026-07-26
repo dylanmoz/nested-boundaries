@@ -15,7 +15,7 @@ file explains the rules the tooling enforces.
 
 ## The shape
 
-An illustrative tree (names are examples — the folder *roles* are what matter):
+An illustrative tree (names are examples — the folder _roles_ are what matter):
 
 ```text
 src/
@@ -47,7 +47,7 @@ src/
 - **Internals** — files in any other subfolder of a module (`lib/`, `core/`,
   whatever). Private: never importable from outside the module.
 - **Home module** — the innermost module containing a file. Files inside a
-  sub-module do *not* count as "inside" the parent for rule purposes.
+  sub-module do _not_ count as "inside" the parent for rule purposes.
 - **Root scope** — files outside every module (like `src/main.ts` above).
   Wiring and composition only; shared code belongs in modules.
 
@@ -58,7 +58,7 @@ type-only-cycle exemption in R5.
 
 **R1 — Only entry points are importable.** From outside a module, only its
 root-level files may be imported; everything in its subfolders is off-limits.
-*Blocked?* Import the module's entry point instead. If the thing you need
+_Blocked?_ Import the module's entry point instead. If the thing you need
 isn't exposed there, that's a design decision to make deliberately: extend the
 module's surface, or promote the internal to a sub-module. Don't re-export
 internals wholesale from an entry point (no barrels) — add a purposeful,
@@ -68,7 +68,7 @@ named surface.
 entry points may be imported from any file, at any depth, inside the module or
 source root that owns its `modules/` folder — and nowhere else. Sub-modules
 are private decomposition: reaching a sibling's sub-module, or skipping a
-level to a grandchild, is an error. *Blocked?* Go through the chain: ask the
+level to a grandchild, is an error. _Blocked?_ Go through the chain: ask the
 parent module to offer the capability from its own entry point.
 
 **R3 — Inside one module, files import each other freely.** No ceremony
@@ -80,7 +80,7 @@ points, sibling files in the same `tests/` folder, and entry points of modules
 visible from its location outside its home module. It may never import its
 home module's internals or sub-modules. Test-pattern files
 (`*.test.ts(x)`, `*.spec.ts(x)`) may only exist inside a `tests/` folder — no
-colocated tests. *Blocked?* The urge to test an internal directly is the
+colocated tests. _Blocked?_ The urge to test an internal directly is the
 signal to promote it to a sub-module with its own `tests/`. To fake a
 dependency, have the module's interface accept it (a port type exported from
 the entry point) instead of reaching inside.
@@ -88,13 +88,13 @@ the entry point) instead of reaching inside.
 **R5 — No dependency cycles, at any granularity.** File-level and module-level
 cycles are errors everywhere, including within one module. Exception: a cycle
 in which **every** edge is `import type` is legal — it is erased at compile
-time, and mutually recursive types are legitimate. *Blocked?* Extract the
+time, and mutually recursive types are legitimate. _Blocked?_ Extract the
 shared piece into a file or module both sides can import, or make the
 backward edge type-only if only types flow through it.
 
 **R6 — Never import upward.** Module code may not import an ancestor module
 (any surface) or a root-scope file. Imports flow down into sub-modules and
-sideways to visible modules — never up. *Blocked?* Pass data up through
+sideways to visible modules — never up. _Blocked?_ Pass data up through
 return values, pass dependencies down as parameters, or move the shared code
 into a module both sides can see (pushed down into a child, or sideways into
 a shared top-level module).

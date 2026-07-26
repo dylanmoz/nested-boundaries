@@ -1,0 +1,26 @@
+{
+  "name": "nested-boundaries-demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A miniature adopting codebase: everything under this directory is exactly what a real consumer of nested-boundaries sets up.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "oxlint",
+    "lint:eslint": "eslint src",
+    "lint:cycles": "depcruise src",
+    "lint:structure": "nested-boundaries check-structure",
+    "check": "pnpm typecheck && pnpm test && pnpm lint && pnpm lint:eslint && pnpm lint:cycles && pnpm lint:structure"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "@typescript-eslint/parser": "^8.64.0",
+    "dependency-cruiser": "^18.0.0",
+    "eslint": "^10.7.0",
+    "nested-boundaries": "workspace:*",
+    "oxlint": "^1.73.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

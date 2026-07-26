@@ -1,0 +1,43 @@
+{
+  "name": "nested-boundaries",
+  "version": "0.1.0",
+  "description": "Enforce the Recursive Deep Modules convention from paths alone: nested module boundaries for ESLint and oxlint, plus cycle detection and structural checks.",
+  "license": "MIT",
+  "bin": {
+    "nested-boundaries": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "dependency-cruiser.js",
+    "MODULE-BOUNDARIES.md"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./dependency-cruiser": {
+      "types": "./dist/dependency-cruiser.d.ts",
+      "default": "./dist/dependency-cruiser.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "pnpm build && vitest run",
+    "prepublishOnly": "node ../../scripts/e2e-pack.mjs"
+  },
+  "dependencies": {
+    "@boundaries/eslint-plugin": "^7.0.2",
+    "eslint-import-resolver-typescript": "^4.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "@typescript-eslint/parser": "^8.64.0",
+    "eslint": "^10.7.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

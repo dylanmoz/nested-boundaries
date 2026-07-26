@@ -1,0 +1,109 @@
+# nested-boundaries
+
+Enforce the **Recursive Deep Modules** convention from paths alone: modules nest
+fractally under `modules/` folders, every module exposes only its root-level files as
+entry points, visibility follows the directory tree, tests are black-box, and nothing
+imports upward — at unbounded nesting depth, with **zero per-module configuration**.
+
+The convention itself — vocabulary, rules, and fix guidance — lives in
+[MODULE-BOUNDARIES.md](./MODULE-BOUNDARIES.md), which ships with this package. Every
+error message points there.
+
+## What you get
+
+One package, four enforcement surfaces (no single tool can see everything):
+
+| Surface                                       | Enforces                                                                                         | Why it exists                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `nested-boundaries/imports` lint rule         | entry-point boundaries, visibility, upward imports, black-box test imports                       | works in **ESLint and oxlint**, with editor feedback              |
+| `nested-boundaries/dependency-cruiser` preset | no import cycles (type-only cycles exempt)                                                       | the one check a lint rule can't do                                |
+| `nested-boundaries check-structure` CLI       | the filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names) | import-based tools can't see files or folders that import nothing |
+| `MODULE-BOUNDARIES.md`                        | the humans and LLMs who hit the errors                                                           | every diagnostic references it                                    |
+
+All convention settings and policies are baked into the plugin — adoption is wiring,
+not configuration.
+
+## Setup
+
+1. **Install** (skip what you already have):
+
+   ```sh
+   npm install -D nested-boundaries dependency-cruiser
+   ```
+
+2. **Copy the convention doc** to your package root, so error messages resolve locally:
+
+   ```sh
+   cp node_modules/nested-boundaries/MODULE-BOUNDARIES.md .
+   ```
+
+3. **Wire your linter** — whichever you run (or both):
+
+   ESLint (`eslint.config.mjs`):
+
+   ```js
+   import nestedBoundaries from "nested-boundaries";
+
+   export default [
+     {
+       files: ["src/**/*.ts"],
+       plugins: { "nested-boundaries": nestedBoundaries },
+       rules: { "nested-boundaries/imports": "error" },
+     },
+     // ...the rest of your config
+   ];
+   ```
+
+   oxlint (`.oxlintrc.json`):
+
+   ```jsonc
+   {
+     "jsPlugins": [{ "name": "nested-boundaries", "specifier": "nested-boundaries" }],
+     "rules": { "nested-boundaries/imports": "error" },
+   }
+   ```
+
+4. **Wire cycle detection** (`.dependency-cruiser.cjs`):
+
+   ```js
+   module.exports = {
+     extends: "nested-boundaries/dependency-cruiser",
+     options: { tsConfig: { fileName: "tsconfig.json" } },
+   };
+   ```
+
+5. **Wire the structure check** into your scripts/CI:
+
+   ```jsonc
+   // package.json
+   "scripts": {
+     "lint:structure": "nested-boundaries check-structure",  // defaults to src
+     "lint:cycles": "depcruise src"
+   }
+   ```
+
+Then organize code under `src/modules/…` per the convention. That's the whole
+contract: boundaries come from where files sit.
+
+## Assumptions and requirements
+
+- TypeScript codebase with a `tsconfig.json` at the directory the linter runs from;
+  path aliases (like `@/*`) are resolved through it automatically.
+- Source root named `src/`, relative to that same directory. (A configurable source
+  root and `modules/` folder name are planned; the internals are already built around
+  single constants.)
+- ESLint ≥ 9 (flat config) and/or oxlint ≥ 1.73. Note oxlint's JS-plugin support is
+  alpha — behavior differences between the two linters are oxlint bugs, and this
+  package's own test suite runs every check under both.
+- Node 24+ recommended; dependency-cruiser's CLI refuses odd-numbered Node releases.
+
+## How it works (short version)
+
+The rule wraps [`@boundaries/eslint-plugin`](https://www.jsboundaries.dev), handing it
+two path-suffix element descriptors (`modules/*`, and the source root itself) plus a
+policy list over the computed relationship between importer and target: allow
+`internal`, `child`, `sibling`, and `uncle` targets — entry points only for the last
+three — forbid `parent` and `ancestor`, deny everything else, with black-box-test
+overrides keyed off `tests/` paths. Suffix matching is what makes two descriptors
+cover unbounded depth; the structure CLI keeps the grammar unambiguous so path
+matching stays sound.

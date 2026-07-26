@@ -1,10 +1,21 @@
 # package-boundaries
 
-Proving ground for the Recursive Deep Modules convention. **Read
-[MODULE-BOUNDARIES.md](./MODULE-BOUNDARIES.md) before adding or moving any file under
-`src/`** — module boundaries are enforced from paths alone (entry points, visibility,
-black-box tests, no cycles, no upward imports).
+Monorepo for `nested-boundaries` — the Recursive Deep Modules convention as an npm
+package (lint rule for ESLint + oxlint, dependency-cruiser preset, `check-structure`
+CLI). **Read
+[MODULE-BOUNDARIES.md](./packages/nested-boundaries/MODULE-BOUNDARIES.md) before
+adding or moving any file under `demo/src/`** — module boundaries are enforced from
+paths alone (entry points, visibility, black-box tests, no cycles, no upward imports).
 
-- Vocabulary: [CONTEXT.md](./CONTEXT.md). Design decisions and tooling findings: [DESIGN.md](./DESIGN.md) — do not re-litigate settled decisions without the user.
-- Verify changes with `pnpm check`; prove enforcement still bites with `pnpm prove`.
-- Style: relative imports within a module, `@/*` alias outside; no barrels; tests are black-box in `tests/` folders only.
+- Layout: [packages/nested-boundaries](./packages/nested-boundaries) is the product;
+  [demo/](./demo) is a miniature adopting codebase wired to it by package name and is
+  the integration fixture. The plugin bakes all settings in — adopters and the demo
+  configure nothing beyond two lines per tool.
+- Vocabulary: [CONTEXT.md](./CONTEXT.md). Design decisions and tooling findings:
+  [DESIGN.md](./DESIGN.md) — do not re-litigate settled decisions without the user.
+- Verify changes with `pnpm check`; prove enforcement still bites with `pnpm prove`;
+  prove the tarball works with `pnpm e2e`. The package must be built (`pnpm build`)
+  before the demo's linters or the suites can run.
+- Style: package source is TypeScript (`src/` → `dist/`, plain tsc). In the demo tree:
+  relative imports within a module, `@/*` alias outside; no barrels; tests are
+  black-box in `tests/` folders only.
