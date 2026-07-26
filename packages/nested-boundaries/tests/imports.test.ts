@@ -46,6 +46,9 @@ tester.run("imports", plugin.rules.imports, {
     // tests may import their own module's entry points and sibling test files
     { filename: "src/modules/alpha/tests/probe.test.ts", code: imports("../index") },
     { filename: "src/modules/alpha/tests/probe.test.ts", code: imports("./helper") },
+    // the source root is the outermost module, so a root tests/ folder works
+    // the same way: it may import root-scope files...
+    { filename: "src/tests/probe.test.ts", code: imports("../app") },
     // external packages and node builtins are always importable
     { filename: "src/modules/alpha/lib/probe.ts", code: imports("node:path") },
   ],
@@ -102,6 +105,9 @@ tester.run("imports", plugin.rules.imports, {
       code: imports("../modules/child"),
       errors: 1,
     },
+    // ...but never a top-level module: those are the root scope's
+    // sub-modules, black-boxed from its tests like any other module's
+    { filename: "src/tests/probe.test.ts", code: imports("@/modules/alpha"), errors: 1 },
     // nothing outside a tests/ folder imports a test file
     { filename: "src/modules/alpha/index.ts", code: imports("./tests/helper"), errors: 1 },
   ],

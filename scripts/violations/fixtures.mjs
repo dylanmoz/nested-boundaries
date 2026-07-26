@@ -109,6 +109,19 @@ export const fixtures = [
     },
   },
   {
+    id: "r4-root-test-to-top-level-module",
+    description:
+      "a root-scope test imports a top-level module (the source root is the outermost module; its tests/ is black-box like any other)",
+    files: {
+      "src/tests/wiring.test.ts":
+        'export { createLogger as probe } from "@/modules/logger";\n',
+    },
+    expect: {
+      oxlint: /black-box/,
+      eslint: /black-box/,
+    },
+  },
+  {
     id: "r4-colocated-test-file",
     description: "a test-pattern file exists outside a tests/ folder",
     files: {

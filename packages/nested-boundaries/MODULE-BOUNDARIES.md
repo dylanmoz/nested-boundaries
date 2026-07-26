@@ -49,7 +49,8 @@ src/
 - **Home module** — the innermost module containing a file. Files inside a
   sub-module do _not_ count as "inside" the parent for rule purposes.
 - **Root scope** — files outside every module (like `src/main.ts` above).
-  Wiring and composition only; shared code belongs in modules.
+  Wiring and composition only; shared code belongs in modules. The rules
+  treat the source root itself as the outermost module of the tree.
 
 ## The rules
 
@@ -78,7 +79,11 @@ surface as R1/R2 errors.)
 **R4 — Tests are black-box.** A test file may import: its home module's entry
 points, sibling files in the same `tests/` folder, and entry points of modules
 visible from its location outside its home module. It may never import its
-home module's internals or sub-modules. Test-pattern files
+home module's internals or sub-modules. The source root is no exception: a
+`tests/` folder directly under `src/` tests the root scope the same way — it
+may import root-scope files and sibling test files, never a top-level module
+(top-level modules are the root scope's sub-modules, each tested by its own
+`tests/`). Test-pattern files
 (`*.test.ts(x)`, `*.spec.ts(x)`) may only exist inside a `tests/` folder — no
 colocated tests. _Blocked?_ The urge to test an internal directly is the
 signal to promote it to a sub-module with its own `tests/`. To fake a
