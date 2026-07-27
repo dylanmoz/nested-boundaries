@@ -88,7 +88,16 @@ contract: boundaries come from where files sit.
 ## Assumptions and requirements
 
 - TypeScript codebase with a `tsconfig.json` at the directory the linter runs from;
-  path aliases (like `@/*`) are resolved through it automatically.
+  path aliases are resolved through it automatically. A root alias is optional but
+  recommended (imports read the same from any depth); the package does not create
+  one — declare it in your tsconfig:
+
+  ```jsonc
+  // tsconfig.json
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] }
+  }
+  ```
 - Source root named `src/`, relative to that same directory. (A configurable source
   root and `modules/` folder name are planned; the internals are already built around
   single constants.)

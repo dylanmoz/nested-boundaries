@@ -1,13 +1,13 @@
 # Module Boundaries
 
-How `src/` is organized in this codebase — and, if the linter just blocked one
+How code is organized in this codebase — and, if the linter just blocked one
 of your imports, what that error means and how to fix it. Both the humans and
 the LLMs working here should treat this file as the source of truth for where
 code may live and what may import what.
 
 ## The idea
 
-`src/` is a tree of **modules** that nest recursively. Each module hides its
+The source tree is a tree of **modules** that nest recursively. Each module hides its
 implementation behind a small public surface, and everything about a file's
 visibility follows from its **path alone** — there is nothing to declare,
 export-list, or configure per module. Tooling enforces the boundaries; this
@@ -112,5 +112,8 @@ are fine, loose code files are not).
 
 ## Style
 
-Use relative imports within a module and the codebase's root alias (here,
-`@/*`) for anything outside. Keep entry points as real surfaces, not barrels.
+Use relative imports within a module; for anything outside it, use the
+codebase's root alias if it defines one (e.g. `@/*` → `src/*` via tsconfig
+`paths`), otherwise relative imports there too. This is convention, not
+enforcement — the tooling resolves either spelling to the same file and
+applies the same rules. Keep entry points as real surfaces, not barrels.
