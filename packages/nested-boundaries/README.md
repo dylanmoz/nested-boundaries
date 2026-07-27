@@ -85,6 +85,16 @@ not configuration.
 Then organize code under `src/modules/…` per the convention. That's the whole
 contract: boundaries come from where files sit.
 
+## Adopting in an existing codebase
+
+You don't need a green field. With no `modules/` folder yet, the lint rule has
+nothing to say — enforcement grows exactly as fast as you carve modules out, and
+the untouched remainder can consume each new module immediately.
+[ADOPTION.md](./ADOPTION.md) (shipped in the package) is the incremental
+migration playbook: triage, a bottom-up carving loop, and the anti-patterns that
+technically comply but defeat the point. It is written to be handed to an AI
+agent working on your behalf.
+
 ## Assumptions and requirements
 
 - TypeScript codebase with a `tsconfig.json` at the directory the linter runs from;

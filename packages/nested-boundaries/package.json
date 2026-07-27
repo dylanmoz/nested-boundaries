@@ -30,7 +30,8 @@
   "files": [
     "dist",
     "dependency-cruiser.js",
-    "MODULE-BOUNDARIES.md"
+    "MODULE-BOUNDARIES.md",
+    "ADOPTION.md"
   ],
   "type": "module",
   "main": "./dist/index.js",

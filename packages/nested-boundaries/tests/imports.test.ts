@@ -43,6 +43,9 @@ tester.run("imports", plugin.rules.imports, {
     },
     // root scope imports a top-level module's entry point
     { filename: "src/app.ts", code: imports("@/modules/alpha") },
+    // root-scope files import each other freely — this is what makes the
+    // rule vacuously green on an unmigrated codebase (see ADOPTION.md)
+    { filename: "src/probe.ts", code: imports("@/app") },
     // tests may import their own module's entry points and sibling test files
     { filename: "src/modules/alpha/tests/probe.test.ts", code: imports("../index") },
     { filename: "src/modules/alpha/tests/probe.test.ts", code: imports("./helper") },
