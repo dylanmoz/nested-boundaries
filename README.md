@@ -25,7 +25,7 @@ people working _on_ the package.
    sibling / uncle / nephew / descendant / parent / ancestor / root scope / tests) in
    milliseconds, against the built plugin.
 2. **Integration** (`pnpm prove`) — spawns the real oxlint, ESLint, dependency-cruiser,
-   and CLI against the demo, applies 23 violation fixtures, and asserts the expected
+   and CLI against the demo, applies the violation fixtures, and asserts the expected
    tool fails with the expected message — including that **both linters catch every
    boundary fixture with identical messages**, and that a type-only cycle passes.
 3. **Packaging** (`pnpm e2e`, also `prepublishOnly`) — proves the _tarball_ works:

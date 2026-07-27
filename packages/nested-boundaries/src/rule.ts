@@ -28,6 +28,14 @@ const baseRule = boundariesPlugin.rules["dependencies"]!;
 export const importsRule: Rule.RuleModule = {
   meta: {
     ...baseRule.meta,
+    // Editors surface meta.docs.url as the clickable link on a diagnostic;
+    // point it at the convention doc, not the wrapped rule's generic docs.
+    docs: {
+      ...baseRule.meta?.docs,
+      description:
+        "Enforce the Recursive Deep Modules convention: entry-point boundaries, visibility, upward imports, black-box tests.",
+      url: "https://github.com/dylanmoz/nested-boundaries/blob/main/packages/nested-boundaries/MODULE-BOUNDARIES.md",
+    },
     // The base rule's schema would reject "error"-with-no-options being our
     // entire public surface; the wrapper takes no options (yet).
     schema: [],

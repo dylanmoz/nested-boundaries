@@ -106,7 +106,7 @@ If both the plugin and `@boundaries/elements` fail: `.dependency-cruiser.cjs` ge
 
 ## Implementation outcome (2026-07-12)
 
-Option A implemented in full; no fallback needed. `pnpm prove` runs the 23-fixture violation suite — all behave as expected; `pnpm check` is the umbrella. Findings that supersede or sharpen the research above:
+Option A implemented in full; no fallback needed. `pnpm prove` runs the violation suite — all fixtures behave as expected; `pnpm check` is the umbrella. Findings that supersede or sharpen the research above:
 
 - **The plugin rewrite shipped under a new name.** "eslint-plugin-boundaries v4" was released as `@boundaries/eslint-plugin` **v7.0.2** (engine `@boundaries/elements` 3.0.1). Same architecture as researched: element descriptors, computed relationships, `boundaries/dependencies` policy rule (`element-types`/`entry-point` are deprecated shims).
 - **Experiment #1 verdict: the plugin runs under oxlint 1.73 `jsPlugins`, fully.** oxlint's JS-plugin runtime provides `context.settings`/`filename`/`physicalFilename`/`cwd`; the `.oxlintrc.json` `settings` key passes arbitrary plugin-namespaced keys through (JSON-serialized, deep-frozen). Alias resolution works via `"import/resolver": { "typescript": ... }` (eslint-module-utils loads `eslint-import-resolver-typescript` in-process). Recursion depth 3 (checkout→taxes→vat), alias imports, and `export … from` re-export edges all verified. `ESLINT_PLUGIN_BOUNDARIES_DEBUG=1` works for diagnosis.
