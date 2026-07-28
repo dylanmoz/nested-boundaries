@@ -12,6 +12,7 @@ import { statSync } from "node:fs";
 import process from "node:process";
 
 import { checkStructure } from "./check-structure.js";
+import { DOC_HINT } from "./constants.js";
 
 const USAGE = "Usage: nested-boundaries check-structure [source-root]";
 
@@ -45,7 +46,7 @@ if (violations.length > 0) {
     console.error(`  error ${violation}`);
   }
   console.error(
-    `\nx ${violations.length} structural violation(s) under ${sourceRoot}/ — see MODULE-BOUNDARIES.md`,
+    `\nx ${violations.length} structural violation(s) under ${sourceRoot}/. ${DOC_HINT}`,
   );
   process.exit(1);
 }

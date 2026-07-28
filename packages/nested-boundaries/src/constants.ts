@@ -23,5 +23,9 @@ export const TEST_FILE_PATTERN = /\.(test|spec)\.(ts|tsx|js|jsx|mjs|cjs)$/;
 /** Files that count as code when policing the contents of a modules/ dir. */
 export const CODE_FILE_PATTERN = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 
-/** Every diagnostic points the reader at the adopter-local convention doc. */
-export const DOC_HINT = "See MODULE-BOUNDARIES.md.";
+/**
+ * Every diagnostic points the reader at the convention doc shipped inside
+ * the installed package — always the version actually in use, no copy step
+ * to go stale. (The rule's meta.docs.url carries the GitHub link.)
+ */
+export const DOC_HINT = "See node_modules/nested-boundaries/MODULE-BOUNDARIES.md.";

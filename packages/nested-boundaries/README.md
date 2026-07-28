@@ -1,3 +1,6 @@
+<!-- npm renders this file; GitHub renders the repo-root README, whose product
+     sections mirror this one. If you edit here, update there. -->
+
 # nested-boundaries
 
 Enforce the **Recursive Deep Modules** convention from paths alone: modules nest
@@ -6,8 +9,10 @@ entry points, visibility follows the directory tree, tests are black-box, and no
 imports upward — at unbounded nesting depth, with **zero per-module configuration**.
 
 The convention itself — vocabulary, rules, and fix guidance — lives in
-[MODULE-BOUNDARIES.md](./MODULE-BOUNDARIES.md), which ships with this package. Every
-error message points there.
+[MODULE-BOUNDARIES.md](./MODULE-BOUNDARIES.md), which ships inside the package. Every
+error message points at `node_modules/nested-boundaries/MODULE-BOUNDARIES.md`, so the
+doc is always the version you installed. Tip: reference that path from your
+`CLAUDE.md` / `AGENTS.md` so coding agents onboard to the rules too.
 
 ## What you get
 
@@ -31,13 +36,7 @@ not configuration.
    npm install -D nested-boundaries dependency-cruiser
    ```
 
-2. **Copy the convention doc** to your package root, so error messages resolve locally:
-
-   ```sh
-   cp node_modules/nested-boundaries/MODULE-BOUNDARIES.md .
-   ```
-
-3. **Wire your linter** — whichever you run (or both):
+2. **Wire your linter** — whichever you run (or both):
 
    ESLint (`eslint.config.mjs`):
 
@@ -63,7 +62,7 @@ not configuration.
    }
    ```
 
-4. **Wire cycle detection** (`.dependency-cruiser.cjs`):
+3. **Wire cycle detection** (`.dependency-cruiser.cjs`):
 
    ```js
    module.exports = {
@@ -72,7 +71,7 @@ not configuration.
    };
    ```
 
-5. **Wire the structure check** into your scripts/CI:
+4. **Wire the structure check** into your scripts/CI:
 
    ```jsonc
    // package.json
