@@ -191,7 +191,7 @@ writeJson(path.join(appDir, "biome.json"), {
   root: false,
   extends: "//",
   plugins: [{ path: "./boundaries.grit", includes: ["**/src/**"] }],
-  linter: { rules: { suspicious: { noImportCycles: "error" } } },
+  linter: { rules: { preset: "none" } },
 });
 
 try {

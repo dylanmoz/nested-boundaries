@@ -20,20 +20,20 @@ doc is always the version you installed. Tip: reference that path from your
 One package. Four things need enforcing, and no single tool can see all of them — wire
 the ones that match your toolchain:
 
-| What gets enforced                                                                               | How                                                                                              |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| What gets enforced                                                                               | How                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Entry-point boundaries, visibility, upward imports, black-box test imports                       | the `nested-boundaries/imports` rule (**ESLint** or **oxlint**), or the `boundaries.grit` plugin (**Biome**) — with editor feedback either way |
-| No import cycles (type-only cycles exempt)                                                       | the `nested-boundaries/dependency-cruiser` preset, or Biome's built-in `noImportCycles`           |
-| The filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names)  | the `nested-boundaries check-structure` CLI — import-based tools can't see files that import nothing |
-| The humans and LLMs who hit the errors                                                           | `MODULE-BOUNDARIES.md`, shipped in the package; every diagnostic points at it                     |
+| No file or Home-Module dependency cycles (type-only cycles exempt)                               | the `nested-boundaries check-structure` CLI, using dependency-cruiser's resolved project graph                                                 |
+| The filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names) | that same `check-structure` command — one project-wide check for every linter choice                                                           |
+| The humans and LLMs who hit the errors                                                           | `MODULE-BOUNDARIES.md`, shipped in the package; every diagnostic points at it                                                                  |
 
 All convention settings and policies are baked into the plugin — adoption is wiring,
 not configuration.
 
 ## Setup
 
-1. **Install** (skip what you already have; `dependency-cruiser` is only for the
-   cycles check, and Biome users don't need it):
+1. **Install** (`dependency-cruiser` supplies the resolved graph used by the
+   project-wide structure check):
 
    ```sh
    npm install -D nested-boundaries dependency-cruiser
@@ -65,8 +65,7 @@ not configuration.
    }
    ```
 
-   Biome (`biome.json`) — Biome references plugins by file path, and its built-in
-   `noImportCycles` rule replaces the dependency-cruiser step below:
+   Biome (`biome.json`) — Biome references plugins by file path:
 
    ```jsonc
    {
@@ -76,7 +75,6 @@ not configuration.
          "includes": ["**/src/**"],
        },
      ],
-     "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } },
    }
    ```
 
@@ -87,23 +85,13 @@ not configuration.
    In a Biome monorepo, put the plugin in the package-level config
    (`{ "root": false, "extends": "//" }`) so it applies to that package only.
 
-3. **Wire cycle detection** (`.dependency-cruiser.cjs`; skip if Biome's
-   `noImportCycles` already covers you):
-
-   ```js
-   module.exports = {
-     extends: "nested-boundaries/dependency-cruiser",
-     options: { tsConfig: { fileName: "tsconfig.json" } },
-   };
-   ```
-
-4. **Wire the structure check** into your scripts/CI:
+3. **Wire the project-wide structure check** into your scripts/CI. It checks
+   both the filesystem grammar and file/Home-Module cycles:
 
    ```jsonc
    // package.json
    "scripts": {
-     "lint:structure": "nested-boundaries check-structure",  // defaults to src
-     "lint:cycles": "depcruise src"
+     "lint:structure": "nested-boundaries check-structure"  // defaults to src
    }
    ```
 
@@ -145,9 +133,8 @@ agent working on your behalf.
   caveat: because GritQL cannot touch the filesystem, a directory import of an
   internals folder (`@/modules/checkout/lib` resolving to `lib/index.ts`) is
   misread as an entry point named `lib` — ESLint/oxlint catch that case.
-- Node ≥ 20. One caveat: dependency-cruiser's own CLI refuses odd-numbered Node
-  releases (21, 23, 25, …), so run the cycles check on an even release; nothing else
-  in this package cares.
+- Node ≥ 20. `check-structure` uses dependency-cruiser's JavaScript interface rather
+  than its CLI; an even-numbered Node release remains the tested setup.
 
 ## How it works (short version)
 
@@ -159,3 +146,9 @@ three — forbid `parent` and `ancestor`, deny everything else, with black-box-t
 overrides keyed off `tests/` paths. Suffix matching is what makes two descriptors
 cover unbounded depth; the structure CLI keeps the grammar unambiguous so path
 matching stays sound.
+
+`check-structure` asks dependency-cruiser for the resolved local file graph, checks
+file cycles, then groups every file by its innermost Home Module and checks that
+collapsed graph too. This catches cycles distributed across unrelated files that a
+file-only cycle rule cannot see. Test-file dependencies do not contribute to the
+Home-Module graph, and cycles whose every edge is type-only remain legal.

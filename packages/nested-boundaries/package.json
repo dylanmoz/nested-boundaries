@@ -2,30 +2,27 @@
   "name": "nested-boundaries",
   "version": "0.1.0",
   "description": "Enforce the Recursive Deep Modules convention from paths alone: nested module boundaries for ESLint, oxlint, and Biome, plus cycle detection and structural checks.",
+  "keywords": [
+    "architecture",
+    "biome",
+    "biome-plugin",
+    "boundaries",
+    "deep-modules",
+    "dependency-cruiser",
+    "encapsulation",
+    "eslint",
+    "eslint-plugin",
+    "gritql",
+    "module-boundaries",
+    "oxlint"
+  ],
+  "homepage": "https://github.com/dylanmoz/nested-boundaries#readme",
+  "bugs": "https://github.com/dylanmoz/nested-boundaries/issues",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dylanmoz/nested-boundaries.git",
     "directory": "packages/nested-boundaries"
-  },
-  "homepage": "https://github.com/dylanmoz/nested-boundaries#readme",
-  "bugs": "https://github.com/dylanmoz/nested-boundaries/issues",
-  "keywords": [
-    "eslint",
-    "eslint-plugin",
-    "oxlint",
-    "biome",
-    "biome-plugin",
-    "gritql",
-    "boundaries",
-    "module-boundaries",
-    "architecture",
-    "dependency-cruiser",
-    "deep-modules",
-    "encapsulation"
-  ],
-  "engines": {
-    "node": ">=20"
   },
   "bin": {
     "nested-boundaries": "./dist/cli.js"
@@ -61,6 +58,13 @@
     "@boundaries/eslint-plugin": "^7.0.2",
     "eslint-import-resolver-typescript": "^4.4.5"
   },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "@typescript-eslint/parser": "^8.64.0",
+    "eslint": "^10.7.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  },
   "peerDependencies": {
     "@biomejs/biome": ">=2.5",
     "dependency-cruiser": ">=16",
@@ -71,9 +75,6 @@
     "@biomejs/biome": {
       "optional": true
     },
-    "dependency-cruiser": {
-      "optional": true
-    },
     "eslint": {
       "optional": true
     },
@@ -81,11 +82,7 @@
       "optional": true
     }
   },
-  "devDependencies": {
-    "@types/node": "^26.1.1",
-    "@typescript-eslint/parser": "^8.64.0",
-    "eslint": "^10.7.0",
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.10"
+  "engines": {
+    "node": ">=20"
   }
 }

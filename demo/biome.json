@@ -10,8 +10,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "none",
-      "suspicious": { "noImportCycles": "error" }
+      "preset": "none"
     }
   }
 }

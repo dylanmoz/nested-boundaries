@@ -21,20 +21,20 @@ so coding agents onboard to the rules too.
 One package. Four things need enforcing, and no single tool can see all of them — wire
 the ones that match your toolchain:
 
-| What gets enforced                                                                               | How                                                                                              |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| What gets enforced                                                                               | How                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Entry-point boundaries, visibility, upward imports, black-box test imports                       | the `nested-boundaries/imports` rule (**ESLint** or **oxlint**), or the `boundaries.grit` plugin (**Biome**) — with editor feedback either way |
-| No import cycles (type-only cycles exempt)                                                       | the `nested-boundaries/dependency-cruiser` preset, or Biome's built-in `noImportCycles`           |
-| The filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names)  | the `nested-boundaries check-structure` CLI — import-based tools can't see files that import nothing |
-| The humans and LLMs who hit the errors                                                           | `MODULE-BOUNDARIES.md`, shipped in the package; every diagnostic points at it                     |
+| No file or Home-Module dependency cycles (type-only cycles exempt)                               | the `nested-boundaries check-structure` CLI, using dependency-cruiser's resolved project graph                                                 |
+| The filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names) | that same `check-structure` command — one project-wide check for every linter choice                                                           |
+| The humans and LLMs who hit the errors                                                           | `MODULE-BOUNDARIES.md`, shipped in the package; every diagnostic points at it                                                                  |
 
 All convention settings and policies are baked into the plugin — adoption is wiring,
 not configuration.
 
 ## Setup
 
-1. **Install** (skip what you already have; `dependency-cruiser` is only for the
-   cycles check, and Biome users don't need it):
+1. **Install** (`dependency-cruiser` supplies the resolved graph used by the
+   project-wide structure check):
 
    ```sh
    npm install -D nested-boundaries dependency-cruiser
@@ -66,8 +66,7 @@ not configuration.
    }
    ```
 
-   Biome (`biome.json`) — Biome references plugins by file path, and its built-in
-   `noImportCycles` rule replaces the dependency-cruiser step below:
+   Biome (`biome.json`) — Biome references plugins by file path:
 
    ```jsonc
    {
@@ -77,7 +76,6 @@ not configuration.
          "includes": ["**/src/**"],
        },
      ],
-     "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } },
    }
    ```
 
@@ -88,23 +86,13 @@ not configuration.
    In a Biome monorepo, put the plugin in the package-level config
    (`{ "root": false, "extends": "//" }`) so it applies to that package only.
 
-3. **Wire cycle detection** (`.dependency-cruiser.cjs`; skip if Biome's
-   `noImportCycles` already covers you):
-
-   ```js
-   module.exports = {
-     extends: "nested-boundaries/dependency-cruiser",
-     options: { tsConfig: { fileName: "tsconfig.json" } },
-   };
-   ```
-
-4. **Wire the structure check** into your scripts/CI:
+3. **Wire the project-wide structure check** into your scripts/CI. It checks
+   both the filesystem grammar and file/Home-Module cycles:
 
    ```jsonc
    // package.json
    "scripts": {
-     "lint:structure": "nested-boundaries check-structure",  // defaults to src
-     "lint:cycles": "depcruise src"
+     "lint:structure": "nested-boundaries check-structure"  // defaults to src
    }
    ```
 
@@ -146,9 +134,8 @@ handed to an AI agent working on your behalf.
   caveat: because GritQL cannot touch the filesystem, a directory import of an
   internals folder (`@/modules/checkout/lib` resolving to `lib/index.ts`) is
   misread as an entry point named `lib` — ESLint/oxlint catch that case.
-- Node ≥ 20. One caveat: dependency-cruiser's own CLI refuses odd-numbered Node
-  releases (21, 23, 25, …), so run the cycles check on an even release; nothing else
-  in this package cares.
+- Node ≥ 20. `check-structure` uses dependency-cruiser's JavaScript interface rather
+  than its CLI; an even-numbered Node release remains the tested setup.
 
 ## How it works (short version)
 
@@ -161,16 +148,22 @@ overrides keyed off `tests/` paths. Suffix matching is what makes two descriptor
 cover unbounded depth; the structure CLI keeps the grammar unambiguous so path
 matching stays sound.
 
+`check-structure` asks dependency-cruiser for the resolved local file graph, checks
+file cycles, then groups every file by its innermost Home Module and checks that
+collapsed graph too. This catches cycles distributed across unrelated files that a
+file-only cycle rule cannot see. Test-file dependencies do not contribute to the
+Home-Module graph, and cycles whose every edge is type-only remain legal.
+
 ## This repository
 
 Everything below is for people working _on_ the package, not just using it.
 
 | Path                                                       | What it is                                                                                                                                                                                                            |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [packages/nested-boundaries](./packages/nested-boundaries) | The product: lint rule (ESLint + oxlint), Biome GritQL plugin, cycles-only dependency-cruiser preset, `check-structure`/`emit-biome` CLI, and the convention + adoption docs                                          |
+| [packages/nested-boundaries](./packages/nested-boundaries) | The product: lint rule (ESLint + oxlint), Biome GritQL plugin, project-wide cycle/structure analysis, a legacy dependency-cruiser preset, and the convention + adoption docs                                          |
 | [demo/](./demo)                                            | A miniature **adopting codebase**: real module tree under `demo/src`, wired to the package exactly as a consumer would be (two-line linter configs, preset `extends`, bin script). Doubles as the integration fixture |
 | [scripts/violations](./scripts/violations)                 | The violation suite: fixtures applied to the demo tree, asserting each rule fires in the right tool with the right message                                                                                            |
-| [scripts/e2e-pack.mjs](./scripts/e2e-pack.mjs)             | Packaging e2e: packs the tarball, installs it into a scratch copy of the demo with npm, reruns the adopter flow; also a monorepo scenario for Biome config scoping                                                                                                       |
+| [scripts/e2e-pack.mjs](./scripts/e2e-pack.mjs)             | Packaging e2e: packs the tarball, installs it into a scratch copy of the demo with npm, reruns the adopter flow; also a monorepo scenario for Biome config scoping                                                    |
 | [CONTEXT.md](./CONTEXT.md) / [DESIGN.md](./DESIGN.md)      | Design vocabulary; settled decisions, tooling research, and implementation outcomes                                                                                                                                   |
 
 ### Three test layers
@@ -198,7 +191,7 @@ Each layer catches a class of bug the others are blind to.
 
 ```sh
 pnpm build   # tsc: packages/nested-boundaries/src -> dist
-pnpm check   # unit tests (builds first) + the demo's full check (typecheck, tests, all five tools)
+pnpm check   # unit tests (builds first) + the demo's full adopter check
 pnpm prove   # the violation suite
 pnpm e2e     # the packaging e2e
 ```

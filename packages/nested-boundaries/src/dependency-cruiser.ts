@@ -1,6 +1,8 @@
 /**
- * Cycles-only dependency-cruiser preset — the one enforcement job the linter
- * plugin cannot do. Adopters reference it from their own config:
+ * Legacy cycles-only dependency-cruiser preset. `nested-boundaries
+ * check-structure` is the authoritative R5 check because it additionally
+ * detects cycles after grouping files by Home Module. This preset remains a
+ * compatibility surface for adopters that already run dependency-cruiser:
  *
  *   // .dependency-cruiser.cjs
  *   module.exports = {

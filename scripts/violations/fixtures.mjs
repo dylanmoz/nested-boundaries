@@ -7,10 +7,10 @@
  *
  * oxlint and eslint expectations are always paired with the same regex: both
  * linters run the identical nested-boundaries plugin with its baked-in
- * policies, and the suite proves the parity holds. biome runs a separate
- * implementation of the same policies (the shipped GritQL plugin, plus its
- * built-in noImportCycles for cycles), so its expectations carry biome's own
- * messages — the suite is what keeps the two implementations from drifting.
+ * policies, and the suite proves the parity holds. biome runs the shipped
+ * GritQL implementation of those boundary policies. Project-wide cycles are
+ * asserted through check-structure for all three linter choices; depcruise
+ * expectations retain compatibility coverage for the legacy preset.
  *
  * Probe files use re-export one-liners (`export { x } from "target"`) so they
  * introduce a dependency edge without tripping unrelated lint rules.
@@ -124,8 +124,7 @@ export const fixtures = [
     description:
       "a root-scope test imports a top-level module (the source root is the outermost module; its tests/ is black-box like any other)",
     files: {
-      "src/tests/wiring.test.ts":
-        'export { createLogger as probe } from "@/modules/logger";\n',
+      "src/tests/wiring.test.ts": 'export { createLogger as probe } from "@/modules/logger";\n',
     },
     expect: {
       biome: /black-box/,
@@ -192,8 +191,8 @@ export const fixtures = [
       ].join("\n"),
     },
     expect: {
-      biome: /noImportCycles/,
       depcruise: /no-cycles/,
+      structure: /\[R5\].*(?:File|Module) dependency cycle/,
     },
   },
   {
@@ -206,8 +205,8 @@ export const fixtures = [
         'import { a } from "./cycle-a";\nexport const b: number = a + 1;\n',
     },
     expect: {
-      biome: /noImportCycles/,
       depcruise: /no-cycles/,
+      structure: /\[R5\].*File dependency cycle/,
     },
   },
   {
@@ -220,6 +219,19 @@ export const fixtures = [
         'import type { A } from "./shape-a";\nexport interface B {\n  a: A | null;\n}\n',
     },
     passes: true,
+  },
+  {
+    id: "r5-disconnected-module-cycle",
+    description: "disconnected file dependencies form a cycle after grouping files by Home Module",
+    files: {
+      "src/modules/checkout/modules/shipping/lib/module-cycle-probe.ts":
+        'export { taxFor as probe } from "../../taxes";\n',
+      "src/modules/checkout/modules/taxes/lib/module-cycle-probe.ts":
+        'export { shippingFor as probe } from "../../shipping";\n',
+    },
+    expect: {
+      structure: /\[R5\].*Module dependency cycle/,
+    },
   },
   {
     id: "r6-child-to-ancestor-entry",

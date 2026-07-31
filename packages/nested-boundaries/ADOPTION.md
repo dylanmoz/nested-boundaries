@@ -40,20 +40,12 @@ what is already red — only three kinds of pre-existing debt can be:
   subject becomes a module.
 - **Directories named `modules`, `tests`, or `src`** in positions the grammar
   reserves (R7), flagged by `check-structure`. Rename them.
-- **Pre-existing import cycles**, flagged by `depcruise` (or Biome's
-  `noImportCycles`, if that is your cycles tool — its diagnostics are per-file,
-  so the quarantine trick below applies to `depcruise` only). Breaking cycles is
-  its own workstream (extract the shared piece downward, or make backward
-  edges `import type` where only types flow). If the knot is large, **ask the
-  human** whether to fix cycles first or quarantine them by pointing the
-  cycles script at the migrated subtree: `depcruise src/modules` instead of
-  `depcruise src` (the path is just the CLI argument; the preset is
-  unchanged). The scoped run starts green and cycle-checks every module the
-  moment it lands; cycles wholly inside legacy root-scope code go unreported
-  until you widen back. Nothing about migrated code is lost: while the lint
-  rule is green a module cannot import root-scope code, so no cycle can span
-  the boundary. Widening back to `depcruise src` is part of finishing the
-  migration.
+- **Pre-existing import cycles**, flagged by `check-structure` at both the file
+  and Home-Module levels. Breaking cycles is its own workstream: extract the
+  shared piece downward, or make backward edges `import type` where only types
+  flow. Because the project-wide check is authoritative for the whole source
+  tree, these cycles must be cleared during phase 0 before incremental carving
+  begins; **ask the human** how to sequence a large cycle-breaking workstream.
 
 From the end of phase 0 onward, **every commit must leave typecheck, tests,
 and every enforcement tool green.** That invariant is what makes the
@@ -89,8 +81,8 @@ observable through the surface, or the test is testing an implementation
 detail and should say so to the human. **Ask the human** before promoting or
 deleting.
 
-**5. Verify and commit.** Typecheck, test suite, your linter(s), the cycles
-check, `check-structure` — all green, one commit per module.
+**5. Verify and commit.** Typecheck, test suite, your linter(s), and
+`check-structure` — all green, one commit per module.
 
 **When a candidate needs legacy code:** either migrate that dependency first
 (recurse — this is the normal case), or invert the dependency: have the
@@ -119,7 +111,7 @@ These are all technically legal and all defeat the purpose:
   module whose files all sit at its root has no internals — move
   implementation into subfolders and keep the root minimal.
 - **The `utils` / `shared` / `common` module.** A dumping ground with no
-  cohesion accretes forever. Split by what the code is *for* (a `config`
+  cohesion accretes forever. Split by what the code is _for_ (a `config`
   module is fine; a `helpers` module is not).
 - **Layers as modules.** Mapping `controllers/`, `services/`, `models/` to
   modules recreates horizontal layering — every feature still smears across
@@ -133,6 +125,5 @@ These are all technically legal and all defeat the purpose:
 
 The source root contains wiring and composition only; every capability lives
 in a module; `tests-legacy/` (or equivalent) is empty and deleted; every
-enforcement tool runs in CI, with `depcruise` back on the full source root if
-it was scoped down during triage. From then on, MODULE-BOUNDARIES.md is the
+enforcement tool runs in CI. From then on, MODULE-BOUNDARIES.md is the
 day-to-day reference and this file is history.

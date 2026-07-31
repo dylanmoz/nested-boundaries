@@ -8,7 +8,8 @@ language js
 //
 // or emit a local copy with `nested-boundaries emit-biome` (check-structure
 // verifies emitted copies against this file, so they cannot go stale).
-// Pair with Biome's built-in noImportCycles rule for cycle detection.
+// Pair with `nested-boundaries check-structure` for file and Home-Module
+// cycle detection.
 //
 // The rule works from paths alone: $filename (absolute) plus the import
 // specifier. The folder names below (`src`, `modules`, `tests`) mirror

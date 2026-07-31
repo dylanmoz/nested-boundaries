@@ -6,9 +6,9 @@
  *   nested-boundaries check-structure [source-root]   (default: src)
  *   nested-boundaries emit-biome [target]             (default: boundaries.grit)
  *
- * check-structure also verifies any emitted Biome plugin copy in the working
- * tree still matches the installed package, so copies cannot silently go
- * stale across upgrades.
+ * check-structure checks filesystem grammar, file and Home-Module dependency
+ * cycles, and emitted Biome plugin copies, so every project-wide convention
+ * rule has one command regardless of which linter the adopter uses.
  *
  * Exit codes: 0 clean, 1 violations found, 2 bad invocation (unknown
  * command, or a path argument that cannot be used).
@@ -23,13 +23,14 @@ import {
   SHIPPED_BIOME_PLUGIN,
 } from "./biome.js";
 import { checkStructure } from "./check-structure.js";
+import { checkCycles } from "./cycle-check.js";
 import { DOC_HINT } from "./constants.js";
 
 const USAGE = [
   "Usage: nested-boundaries <command>",
   "",
   "Commands:",
-  "  check-structure [source-root]  verify folder grammar and test placement (default: src)",
+  "  check-structure [source-root]  verify folder grammar, test placement, and dependency cycles (default: src)",
   `  emit-biome [target]            write the Biome plugin to target (default: ${BIOME_PLUGIN_FILENAME})`,
 ].join("\n");
 
@@ -52,7 +53,17 @@ if (command === "check-structure") {
     process.exit(2);
   }
 
-  const violations = checkStructure(sourceRoot);
+  const structuralViolations = checkStructure(sourceRoot);
+  let cycleViolations: string[];
+  try {
+    cycleViolations = await checkCycles(sourceRoot);
+  } catch (error) {
+    console.error(
+      `x could not analyze dependency cycles: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    process.exit(2);
+  }
+  const violations = [...structuralViolations, ...cycleViolations];
   const staleCopies = findStaleBiomePluginCopies(process.cwd()).map(
     (stalePath) =>
       `[biome] ${stalePath}: emitted Biome plugin differs from the installed package — re-run: nested-boundaries emit-biome ${stalePath}`,
@@ -63,14 +74,17 @@ if (command === "check-structure") {
       console.error(`  error ${violation}`);
     }
     const counts = [
-      violations.length > 0 && `${violations.length} structural violation(s) under ${sourceRoot}/`,
+      structuralViolations.length > 0 &&
+        `${structuralViolations.length} filesystem violation(s) under ${sourceRoot}/`,
+      cycleViolations.length > 0 &&
+        `${cycleViolations.length} dependency cycle(s) under ${sourceRoot}/`,
       staleCopies.length > 0 &&
         `${staleCopies.length} stale Biome plugin ${staleCopies.length === 1 ? "copy" : "copies"}`,
     ].filter(Boolean);
     console.error(`\nx ${counts.join(", ")}. ${DOC_HINT}`);
     process.exit(1);
   }
-  console.log(`✔ no structural violations found under ${sourceRoot}/`);
+  console.log(`✔ no filesystem or dependency-cycle violations found under ${sourceRoot}/`);
 } else if (command === "emit-biome") {
   let target = args[0] ?? BIOME_PLUGIN_FILENAME;
   if (statSync(target, { throwIfNoEntry: false })?.isDirectory()) {

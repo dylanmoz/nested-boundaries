@@ -10,9 +10,8 @@
     "lint": "oxlint",
     "lint:eslint": "eslint src",
     "lint:biome": "biome lint src",
-    "lint:cycles": "depcruise src",
     "lint:structure": "nested-boundaries check-structure",
-    "check": "pnpm typecheck && pnpm test && pnpm lint && pnpm lint:eslint && pnpm lint:biome && pnpm lint:cycles && pnpm lint:structure"
+    "check": "pnpm typecheck && pnpm test && pnpm lint && pnpm lint:eslint && pnpm lint:biome && pnpm lint:structure"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.6",
