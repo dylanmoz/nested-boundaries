@@ -7,6 +7,7 @@ Enforce the **Recursive Deep Modules** convention from paths alone: modules nest
 fractally under `modules/` folders, every module exposes only its root-level files as
 entry points, visibility follows the directory tree, tests are black-box, and nothing
 imports upward — at unbounded nesting depth, with **zero per-module configuration**.
+Works with ESLint, oxlint, or Biome.
 
 The convention itself — vocabulary, rules, and fix guidance — lives in
 [MODULE-BOUNDARIES.md](./MODULE-BOUNDARIES.md), which ships inside the package. Every
@@ -16,28 +17,29 @@ doc is always the version you installed. Tip: reference that path from your
 
 ## What you get
 
-One package, five enforcement surfaces (no single tool can see everything):
+One package. Four things need enforcing, and no single tool can see all of them — wire
+the ones that match your toolchain:
 
-| Surface                                       | Enforces                                                                                         | Why it exists                                                     |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `nested-boundaries/imports` lint rule         | entry-point boundaries, visibility, upward imports, black-box test imports                       | works in **ESLint and oxlint**, with editor feedback              |
-| `boundaries.grit` GritQL plugin               | the same boundary rules, for **Biome** users                                                     | Biome can't run ESLint plugins; this is a native Biome plugin     |
-| `nested-boundaries/dependency-cruiser` preset | no import cycles (type-only cycles exempt)                                                       | the one check a lint rule can't do                                |
-| `nested-boundaries check-structure` CLI       | the filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names) | import-based tools can't see files or folders that import nothing |
-| `MODULE-BOUNDARIES.md`                        | the humans and LLMs who hit the errors                                                           | every diagnostic references it                                    |
+| What gets enforced                                                                               | How                                                                                              |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Entry-point boundaries, visibility, upward imports, black-box test imports                       | the `nested-boundaries/imports` rule (**ESLint** or **oxlint**), or the `boundaries.grit` plugin (**Biome**) — with editor feedback either way |
+| No import cycles (type-only cycles exempt)                                                       | the `nested-boundaries/dependency-cruiser` preset, or Biome's built-in `noImportCycles`           |
+| The filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names)  | the `nested-boundaries check-structure` CLI — import-based tools can't see files that import nothing |
+| The humans and LLMs who hit the errors                                                           | `MODULE-BOUNDARIES.md`, shipped in the package; every diagnostic points at it                     |
 
 All convention settings and policies are baked into the plugin — adoption is wiring,
 not configuration.
 
 ## Setup
 
-1. **Install** (skip what you already have):
+1. **Install** (skip what you already have; `dependency-cruiser` is only for the
+   cycles check, and Biome users don't need it):
 
    ```sh
    npm install -D nested-boundaries dependency-cruiser
    ```
 
-2. **Wire your linter** — whichever you run (or both):
+2. **Wire your linter** — whichever you run, or several:
 
    ESLint (`eslint.config.mjs`):
 
