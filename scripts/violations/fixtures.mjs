@@ -7,7 +7,10 @@
  *
  * oxlint and eslint expectations are always paired with the same regex: both
  * linters run the identical nested-boundaries plugin with its baked-in
- * policies, and the suite proves the parity holds.
+ * policies, and the suite proves the parity holds. biome runs a separate
+ * implementation of the same policies (the shipped GritQL plugin, plus its
+ * built-in noImportCycles for cycles), so its expectations carry biome's own
+ * messages — the suite is what keeps the two implementations from drifting.
  *
  * Probe files use re-export one-liners (`export { x } from "target"`) so they
  * introduce a dependency edge without tripping unrelated lint rules.
@@ -21,6 +24,7 @@ export const fixtures = [
       "src/probe.ts": 'export { subtotal as probe } from "@/modules/checkout/lib/totals";\n',
     },
     expect: {
+      biome: /root-level files/,
       oxlint: /root-level files/,
       eslint: /root-level files/,
     },
@@ -33,6 +37,7 @@ export const fixtures = [
         'export { subtotal as probe } from "@/modules/checkout/lib/totals";\n',
     },
     expect: {
+      biome: /root-level files/,
       oxlint: /root-level files/,
       eslint: /root-level files/,
     },
@@ -45,6 +50,7 @@ export const fixtures = [
         'export { taxFor as probe } from "@/modules/checkout/modules/taxes";\n',
     },
     expect: {
+      biome: /invisible module/,
       oxlint: /root-level files/,
       eslint: /root-level files/,
     },
@@ -56,6 +62,7 @@ export const fixtures = [
       "src/probe.ts": 'export { taxFor as probe } from "@/modules/checkout/modules/taxes";\n',
     },
     expect: {
+      biome: /invisible module/,
       oxlint: /root-level files/,
       eslint: /root-level files/,
     },
@@ -68,6 +75,7 @@ export const fixtures = [
         'export { vatRate as probe } from "../../taxes/modules/vat";\n',
     },
     expect: {
+      biome: /invisible module/,
       oxlint: /root-level files/,
       eslint: /root-level files/,
     },
@@ -80,6 +88,7 @@ export const fixtures = [
         'export { vatRate as probe } from "./modules/taxes/modules/vat";\n',
     },
     expect: {
+      biome: /invisible module/,
       oxlint: /root-level files/,
       eslint: /root-level files/,
     },
@@ -92,6 +101,7 @@ export const fixtures = [
         'export { subtotal as probe } from "../lib/totals";\n',
     },
     expect: {
+      biome: /black-box/,
       oxlint: /black-box/,
       eslint: /black-box/,
     },
@@ -104,6 +114,7 @@ export const fixtures = [
         'export { taxFor as probe } from "../modules/taxes";\n',
     },
     expect: {
+      biome: /black-box/,
       oxlint: /black-box/,
       eslint: /black-box/,
     },
@@ -117,8 +128,21 @@ export const fixtures = [
         'export { createLogger as probe } from "@/modules/logger";\n',
     },
     expect: {
+      biome: /black-box/,
       oxlint: /black-box/,
       eslint: /black-box/,
+    },
+  },
+  {
+    id: "r4-import-of-test-file",
+    description: "non-test module code imports a file from its own tests/ folder",
+    files: {
+      "src/modules/checkout/probe.ts": 'export { sampleCart as probe } from "./tests/fixtures";\n',
+    },
+    expect: {
+      biome: /import of a test file/,
+      oxlint: /import of a test file/,
+      eslint: /import of a test file/,
     },
   },
   {
@@ -168,6 +192,7 @@ export const fixtures = [
       ].join("\n"),
     },
     expect: {
+      biome: /noImportCycles/,
       depcruise: /no-cycles/,
     },
   },
@@ -181,6 +206,7 @@ export const fixtures = [
         'import { a } from "./cycle-a";\nexport const b: number = a + 1;\n',
     },
     expect: {
+      biome: /noImportCycles/,
       depcruise: /no-cycles/,
     },
   },
@@ -203,6 +229,7 @@ export const fixtures = [
         'export { checkout as probe } from "../../../index";\n',
     },
     expect: {
+      biome: /upward import/,
       oxlint: /upward import/,
       eslint: /upward import/,
     },
@@ -214,6 +241,7 @@ export const fixtures = [
       "src/modules/auth/lib/probe.ts": 'export { main as probe } from "@/app";\n',
     },
     expect: {
+      biome: /upward import/,
       oxlint: /upward import/,
       eslint: /upward import/,
     },

@@ -7,7 +7,7 @@ Enforce the **Recursive Deep Modules** convention from paths alone: modules nest
 fractally under `modules/` folders, every module exposes only its root-level files as
 entry points, visibility follows the directory tree, tests are black-box, and nothing
 imports upward — at unbounded nesting depth, with **zero per-module configuration**,
-in one npm install for ESLint **and** oxlint codebases.
+in one npm install for ESLint, oxlint, **and** Biome codebases.
 
 The convention itself — vocabulary, rules, and fix guidance — lives in
 [MODULE-BOUNDARIES.md](./packages/nested-boundaries/MODULE-BOUNDARIES.md), which ships
@@ -18,11 +18,12 @@ so coding agents onboard to the rules too.
 
 ## What you get
 
-One package, four enforcement surfaces (no single tool can see everything):
+One package, five enforcement surfaces (no single tool can see everything):
 
 | Surface                                       | Enforces                                                                                         | Why it exists                                                     |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | `nested-boundaries/imports` lint rule         | entry-point boundaries, visibility, upward imports, black-box test imports                       | works in **ESLint and oxlint**, with editor feedback              |
+| `boundaries.grit` GritQL plugin               | the same boundary rules, for **Biome** users                                                     | Biome can't run ESLint plugins; this is a native Biome plugin     |
 | `nested-boundaries/dependency-cruiser` preset | no import cycles (type-only cycles exempt)                                                       | the one check a lint rule can't do                                |
 | `nested-boundaries check-structure` CLI       | the filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names) | import-based tools can't see files or folders that import nothing |
 | `MODULE-BOUNDARIES.md`                        | the humans and LLMs who hit the errors                                                           | every diagnostic references it                                    |
@@ -64,7 +65,30 @@ not configuration.
    }
    ```
 
-3. **Wire cycle detection** (`.dependency-cruiser.cjs`):
+   Biome (`biome.json`) — Biome references plugins by file path, and its built-in
+   `noImportCycles` rule replaces the dependency-cruiser step below:
+
+   ```jsonc
+   {
+     "plugins": [
+       {
+         "path": "./node_modules/nested-boundaries/boundaries.grit",
+         "includes": ["**/src/**"],
+       },
+     ],
+     "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } },
+   }
+   ```
+
+   If that `node_modules` path doesn't exist in your layout (npm/yarn hoisted
+   workspaces, Yarn PnP), commit a copy instead: `npx nested-boundaries emit-biome`
+   writes `boundaries.grit` next to your config, and `check-structure` verifies the
+   copy against the installed package on every run so it can never silently go stale.
+   In a Biome monorepo, put the plugin in the package-level config
+   (`{ "root": false, "extends": "//" }`) so it applies to that package only.
+
+3. **Wire cycle detection** (`.dependency-cruiser.cjs`; skip if Biome's
+   `noImportCycles` already covers you):
 
    ```js
    module.exports = {
@@ -113,9 +137,14 @@ handed to an AI agent working on your behalf.
 - Source root named `src/`, relative to that same directory. (A configurable source
   root and `modules/` folder name are planned; the internals are already built around
   single constants.)
-- ESLint ≥ 9 (flat config) and/or oxlint ≥ 1.73. Note oxlint's JS-plugin support is
-  alpha — behavior differences between the two linters are oxlint bugs, and this
-  package's own test suite runs every check under both.
+- ESLint ≥ 9 (flat config), oxlint ≥ 1.73, and/or Biome ≥ 2.5. Note oxlint's
+  JS-plugin support is alpha — behavior differences between the two ESLint-API
+  linters are oxlint bugs. The Biome plugin is a separate GritQL implementation of
+  the same policies (Biome cannot load ESLint plugins); this package's own violation
+  suite runs every check under all three linters so they cannot drift. One Biome
+  caveat: because GritQL cannot touch the filesystem, a directory import of an
+  internals folder (`@/modules/checkout/lib` resolving to `lib/index.ts`) is
+  misread as an entry point named `lib` — ESLint/oxlint catch that case.
 - Node ≥ 20. One caveat: dependency-cruiser's own CLI refuses odd-numbered Node
   releases (21, 23, 25, …), so run the cycles check on an even release; nothing else
   in this package cares.
@@ -135,13 +164,13 @@ matching stays sound.
 
 Everything below is for people working _on_ the package, not just using it.
 
-| Path                                                       | What it is                                                                                                                                                                            |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [packages/nested-boundaries](./packages/nested-boundaries) | The product: lint rule (both linters), cycles-only dependency-cruiser preset, `check-structure` CLI, and the convention + adoption docs                                               |
+| Path                                                       | What it is                                                                                                                                                                                                            |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [packages/nested-boundaries](./packages/nested-boundaries) | The product: lint rule (ESLint + oxlint), Biome GritQL plugin, cycles-only dependency-cruiser preset, `check-structure`/`emit-biome` CLI, and the convention + adoption docs                                          |
 | [demo/](./demo)                                            | A miniature **adopting codebase**: real module tree under `demo/src`, wired to the package exactly as a consumer would be (two-line linter configs, preset `extends`, bin script). Doubles as the integration fixture |
-| [scripts/violations](./scripts/violations)                 | The violation suite: fixtures applied to the demo tree, asserting each rule fires in the right tool with the right message                                                            |
-| [scripts/e2e-pack.mjs](./scripts/e2e-pack.mjs)             | Packaging e2e: packs the tarball, installs it into a scratch copy of the demo with npm, reruns the adopter flow                                                                       |
-| [CONTEXT.md](./CONTEXT.md) / [DESIGN.md](./DESIGN.md)      | Design vocabulary; settled decisions, tooling research, and implementation outcomes                                                                                                   |
+| [scripts/violations](./scripts/violations)                 | The violation suite: fixtures applied to the demo tree, asserting each rule fires in the right tool with the right message                                                                                            |
+| [scripts/e2e-pack.mjs](./scripts/e2e-pack.mjs)             | Packaging e2e: packs the tarball, installs it into a scratch copy of the demo with npm, reruns the adopter flow                                                                                                       |
+| [CONTEXT.md](./CONTEXT.md) / [DESIGN.md](./DESIGN.md)      | Design vocabulary; settled decisions, tooling research, and implementation outcomes                                                                                                                                   |
 
 ### Three test layers
 
@@ -149,10 +178,12 @@ Everything below is for people working _on_ the package, not just using it.
    ESLint `RuleTester` enumerates the full relationship algebra (internal / child /
    sibling / uncle / nephew / descendant / parent / ancestor / root scope / tests) in
    milliseconds, against the built plugin.
-2. **Integration** (`pnpm prove`) — spawns the real oxlint, ESLint, dependency-cruiser,
-   and CLI against the demo, applies the violation fixtures, and asserts the expected
-   tool fails with the expected message — including that **both linters catch every
-   boundary fixture with identical messages**, and that a type-only cycle passes.
+2. **Integration** (`pnpm prove`) — spawns the real oxlint, ESLint, Biome,
+   dependency-cruiser, and CLI against the demo, applies the violation fixtures, and
+   asserts the expected tool fails with the expected message — including that **all
+   three linters catch every boundary fixture** (oxlint and ESLint with identical
+   messages; Biome through its own GritQL implementation, which this suite keeps
+   from drifting), and that a type-only cycle passes.
 3. **Packaging** (`pnpm e2e`, also `prepublishOnly`) — proves the _tarball_ works:
    `files` whitelist, exports map, bin, and dependency declarations, on a flat npm
    `node_modules`.
@@ -163,7 +194,7 @@ Each layer catches a class of bug the others are blind to.
 
 ```sh
 pnpm build   # tsc: packages/nested-boundaries/src -> dist
-pnpm check   # unit tests (builds first) + the demo's full check (typecheck, tests, all four tools)
+pnpm check   # unit tests (builds first) + the demo's full check (typecheck, tests, all five tools)
 pnpm prove   # the violation suite
 pnpm e2e     # the packaging e2e
 ```

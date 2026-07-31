@@ -23,6 +23,7 @@ const DEMO = path.resolve(import.meta.dirname, "../../demo");
 const TOOLS = {
   oxlint: ["node_modules/.bin/oxlint"],
   eslint: ["node_modules/.bin/eslint", "src"],
+  biome: ["node_modules/.bin/biome", "lint", "src"],
   depcruise: ["node_modules/.bin/depcruise", "src"],
   structure: ["node_modules/.bin/nested-boundaries", "check-structure"],
 };
@@ -82,7 +83,7 @@ if (!assertClean("baseline (clean tree)")) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log("✔ baseline: clean demo tree passes oxlint, eslint, depcruise, structure\n");
+console.log("✔ baseline: clean demo tree passes oxlint, eslint, biome, depcruise, structure\n");
 
 for (const fixture of fixtures) {
   const undo = applyFixture(fixture);

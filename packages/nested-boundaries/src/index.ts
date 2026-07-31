@@ -1,7 +1,10 @@
 /**
  * nested-boundaries — the Recursive Deep Modules convention as a plugin.
  *
- * One plugin object, loadable by both linters:
+ * One plugin object, loadable by both ESLint-API linters. (Biome cannot load
+ * ESLint plugins; it gets the same policies as a GritQL plugin — see
+ * boundaries.grit at the package root.)
+ *
  *   ESLint (flat config):
  *     import nestedBoundaries from "nested-boundaries";
  *     plugins: { "nested-boundaries": nestedBoundaries },

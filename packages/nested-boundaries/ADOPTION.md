@@ -27,7 +27,7 @@ Three properties of the enforcement make a gradual migration safe:
 
 ## Phase 0 — install and triage (one session)
 
-Wire up all four tools per the [README](./README.md). Then run each and triage
+Wire up the enforcement tools per the [README](./README.md). Then run each and triage
 what is already red — only three kinds of pre-existing debt can be:
 
 - **Colocated test files** (`*.test.*` / `*.spec.*` under the source root but
@@ -40,7 +40,9 @@ what is already red — only three kinds of pre-existing debt can be:
   subject becomes a module.
 - **Directories named `modules`, `tests`, or `src`** in positions the grammar
   reserves (R7), flagged by `check-structure`. Rename them.
-- **Pre-existing import cycles**, flagged by `depcruise`. Breaking cycles is
+- **Pre-existing import cycles**, flagged by `depcruise` (or Biome's
+  `noImportCycles`, if that is your cycles tool — its diagnostics are per-file,
+  so the quarantine trick below applies to `depcruise` only). Breaking cycles is
   its own workstream (extract the shared piece downward, or make backward
   edges `import type` where only types flow). If the knot is large, **ask the
   human** whether to fix cycles first or quarantine them by pointing the
@@ -54,8 +56,8 @@ what is already red — only three kinds of pre-existing debt can be:
   migration.
 
 From the end of phase 0 onward, **every commit must leave typecheck, tests,
-and all four tools green.** That invariant is what makes the migration
-pausable at any point.
+and every enforcement tool green.** That invariant is what makes the
+migration pausable at any point.
 
 ## Phase 1+ — the carving loop
 
@@ -87,8 +89,8 @@ observable through the surface, or the test is testing an implementation
 detail and should say so to the human. **Ask the human** before promoting or
 deleting.
 
-**5. Verify and commit.** Typecheck, test suite, both linters, `depcruise`,
-`check-structure` — all green, one commit per module.
+**5. Verify and commit.** Typecheck, test suite, your linter(s), the cycles
+check, `check-structure` — all green, one commit per module.
 
 **When a candidate needs legacy code:** either migrate that dependency first
 (recurse — this is the normal case), or invert the dependency: have the
@@ -123,14 +125,14 @@ These are all technically legal and all defeat the purpose:
   modules recreates horizontal layering — every feature still smears across
   all of them. Modules are vertical: a capability with its interface,
   logic, and persistence inside.
-- **Disable comments.** Standard `eslint-disable` / oxlint suppressions work
-  mechanically, but a migration that leans on them is hiding its backlog.
-  Leave code in the root scope until it can genuinely move.
+- **Disable comments.** Standard `eslint-disable` / oxlint / `biome-ignore`
+  suppressions work mechanically, but a migration that leans on them is
+  hiding its backlog. Leave code in the root scope until it can genuinely move.
 
 ## Definition of done
 
 The source root contains wiring and composition only; every capability lives
-in a module; `tests-legacy/` (or equivalent) is empty and deleted; all four
-tools run in CI, with `depcruise` back on the full source root if it was
-scoped down during triage. From then on, MODULE-BOUNDARIES.md is the
+in a module; `tests-legacy/` (or equivalent) is empty and deleted; every
+enforcement tool runs in CI, with `depcruise` back on the full source root if
+it was scoped down during triage. From then on, MODULE-BOUNDARIES.md is the
 day-to-day reference and this file is history.

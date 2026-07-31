@@ -1,0 +1,17 @@
+{
+  "plugins": [
+    {
+      "path": "./node_modules/nested-boundaries/boundaries.grit",
+      "includes": ["**/src/**"]
+    }
+  ],
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "suspicious": { "noImportCycles": "error" }
+    }
+  }
+}

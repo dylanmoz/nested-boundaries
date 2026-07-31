@@ -51,6 +51,7 @@ for (const entry of [
   "eslint.config.mjs",
   ".oxlintrc.json",
   ".dependency-cruiser.cjs",
+  "biome.json",
   "vitest.config.ts",
 ]) {
   fs.cpSync(path.join(DEMO, entry), path.join(scratch, entry), { recursive: true });
@@ -69,6 +70,7 @@ const bin = (name) => path.join(scratch, "node_modules/.bin", name);
 const checks = [
   ["oxlint", bin("oxlint"), []],
   ["eslint", bin("eslint"), ["src"]],
+  ["biome", bin("biome"), ["lint", "src"]],
   ["depcruise", bin("depcruise"), ["src"]],
   ["check-structure", bin("nested-boundaries"), ["check-structure"]],
 ];
@@ -86,7 +88,7 @@ fs.writeFileSync(
   path.join(scratch, "src/probe.ts"),
   'export { subtotal as probe } from "@/modules/checkout/lib/totals";\n',
 );
-for (const [name, command, args] of [checks[0], checks[1]]) {
+for (const [name, command, args] of [checks[0], checks[1], checks[2]]) {
   let caught = false;
   try {
     run(command, args, scratch);
@@ -96,5 +98,22 @@ for (const [name, command, args] of [checks[0], checks[1]]) {
   if (!caught) fail(`${name} did not catch the probe violation through the tarball`);
   console.log(`✔ ${name} catches the probe violation through the tarball`);
 }
+fs.rmSync(path.join(scratch, "src/probe.ts"));
+
+// 6. emit-biome writes a copy check-structure accepts — until it drifts.
+run(bin("nested-boundaries"), ["emit-biome"], scratch);
+const emitted = path.join(scratch, "boundaries.grit");
+if (!fs.existsSync(emitted)) fail("emit-biome produced no boundaries.grit");
+run(bin("nested-boundaries"), ["check-structure"], scratch);
+console.log("✔ emit-biome copy accepted by check-structure");
+fs.appendFileSync(emitted, "\n// drifted\n");
+let driftCaught = false;
+try {
+  run(bin("nested-boundaries"), ["check-structure"], scratch);
+} catch (error) {
+  driftCaught = /emit-biome/.test(`${error.stdout}${error.stderr}`);
+}
+if (!driftCaught) fail("check-structure did not flag the drifted boundaries.grit copy");
+console.log("✔ check-structure flags a drifted boundaries.grit copy");
 
 console.log("\n✔ e2e: the packed tarball delivers the full adopter flow");

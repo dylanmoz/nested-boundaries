@@ -1,8 +1,8 @@
 # nested-boundaries (monorepo)
 
 Monorepo for `nested-boundaries` — the Recursive Deep Modules convention as an npm
-package (lint rule for ESLint + oxlint, dependency-cruiser preset, `check-structure`
-CLI). **Read
+package (lint rule for ESLint + oxlint, GritQL plugin for Biome, dependency-cruiser
+preset, `check-structure`/`emit-biome` CLI). **Read
 [MODULE-BOUNDARIES.md](./packages/nested-boundaries/MODULE-BOUNDARIES.md) before
 adding or moving any file under `demo/src/`** — module boundaries are enforced from
 paths alone (entry points, visibility, black-box tests, no cycles, no upward imports).

@@ -16,11 +16,12 @@ doc is always the version you installed. Tip: reference that path from your
 
 ## What you get
 
-One package, four enforcement surfaces (no single tool can see everything):
+One package, five enforcement surfaces (no single tool can see everything):
 
 | Surface                                       | Enforces                                                                                         | Why it exists                                                     |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | `nested-boundaries/imports` lint rule         | entry-point boundaries, visibility, upward imports, black-box test imports                       | works in **ESLint and oxlint**, with editor feedback              |
+| `boundaries.grit` GritQL plugin               | the same boundary rules, for **Biome** users                                                     | Biome can't run ESLint plugins; this is a native Biome plugin     |
 | `nested-boundaries/dependency-cruiser` preset | no import cycles (type-only cycles exempt)                                                       | the one check a lint rule can't do                                |
 | `nested-boundaries check-structure` CLI       | the filesystem grammar (misplaced `modules/`/`tests/` folders, stray test files, reserved names) | import-based tools can't see files or folders that import nothing |
 | `MODULE-BOUNDARIES.md`                        | the humans and LLMs who hit the errors                                                           | every diagnostic references it                                    |
@@ -62,7 +63,30 @@ not configuration.
    }
    ```
 
-3. **Wire cycle detection** (`.dependency-cruiser.cjs`):
+   Biome (`biome.json`) — Biome references plugins by file path, and its built-in
+   `noImportCycles` rule replaces the dependency-cruiser step below:
+
+   ```jsonc
+   {
+     "plugins": [
+       {
+         "path": "./node_modules/nested-boundaries/boundaries.grit",
+         "includes": ["**/src/**"],
+       },
+     ],
+     "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } },
+   }
+   ```
+
+   If that `node_modules` path doesn't exist in your layout (npm/yarn hoisted
+   workspaces, Yarn PnP), commit a copy instead: `npx nested-boundaries emit-biome`
+   writes `boundaries.grit` next to your config, and `check-structure` verifies the
+   copy against the installed package on every run so it can never silently go stale.
+   In a Biome monorepo, put the plugin in the package-level config
+   (`{ "root": false, "extends": "//" }`) so it applies to that package only.
+
+3. **Wire cycle detection** (`.dependency-cruiser.cjs`; skip if Biome's
+   `noImportCycles` already covers you):
 
    ```js
    module.exports = {
@@ -107,12 +131,18 @@ agent working on your behalf.
     "paths": { "@/*": ["./src/*"] }
   }
   ```
+
 - Source root named `src/`, relative to that same directory. (A configurable source
   root and `modules/` folder name are planned; the internals are already built around
   single constants.)
-- ESLint ≥ 9 (flat config) and/or oxlint ≥ 1.73. Note oxlint's JS-plugin support is
-  alpha — behavior differences between the two linters are oxlint bugs, and this
-  package's own test suite runs every check under both.
+- ESLint ≥ 9 (flat config), oxlint ≥ 1.73, and/or Biome ≥ 2.5. Note oxlint's
+  JS-plugin support is alpha — behavior differences between the two ESLint-API
+  linters are oxlint bugs. The Biome plugin is a separate GritQL implementation of
+  the same policies (Biome cannot load ESLint plugins); this package's own violation
+  suite runs every check under all three linters so they cannot drift. One Biome
+  caveat: because GritQL cannot touch the filesystem, a directory import of an
+  internals folder (`@/modules/checkout/lib` resolving to `lib/index.ts`) is
+  misread as an entry point named `lib` — ESLint/oxlint catch that case.
 - Node ≥ 20. One caveat: dependency-cruiser's own CLI refuses odd-numbered Node
   releases (21, 23, 25, …), so run the cycles check on an even release; nothing else
   in this package cares.
