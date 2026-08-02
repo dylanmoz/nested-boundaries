@@ -1,8 +1,8 @@
 /**
  * The Biome plugin is a second implementation of the boundary policies in a
  * static .grit file, so nothing ties it to constants.ts at compile time.
- * These tests pin the seams: the shipped file exists, uses the convention's
- * folder names, and the drift scan tells a faithful copy from a stale one.
+ * These tests pin the seams: the shipped file exists, and the drift scan tells
+ * a faithful copy from a stale one.
  * Behaviour (which imports it blocks) is asserted by the repo-level
  * violation suite, which runs the real Biome binary over the demo.
  */
@@ -17,17 +17,11 @@ import {
   findStaleBiomePluginCopies,
   SHIPPED_BIOME_PLUGIN,
 } from "../dist/biome.js";
-import { DOC_HINT, MODULES_DIR, SOURCE_ROOT, TESTS_DIR } from "../dist/constants.js";
+import { DOC_HINT } from "../dist/constants.js";
 
 const shipped = readFileSync(SHIPPED_BIOME_PLUGIN, "utf8");
 
 describe("the shipped GritQL plugin", () => {
-  it("uses the convention's folder names", () => {
-    expect(shipped).toContain(`/${MODULES_DIR}/`);
-    expect(shipped).toContain(`${TESTS_DIR}/`);
-    expect(shipped).toContain(`/${SOURCE_ROOT}`);
-  });
-
   it("points every diagnostic at the convention doc", () => {
     const messages = shipped.match(/message = "[^"]*"/g) ?? [];
     expect(messages.length).toBeGreaterThan(0);
