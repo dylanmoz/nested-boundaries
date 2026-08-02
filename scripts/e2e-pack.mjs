@@ -19,8 +19,22 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const PKG_DIR = path.join(ROOT, "packages/nested-boundaries");
 const DEMO = path.join(ROOT, "demo");
 
+// `npm publish --dry-run` exports its setting to lifecycle scripts. The E2E's
+// own pack and scratch installs must still mutate their temporary state while
+// the parent publish remains a dry run.
+const COMMAND_ENV = {
+  ...process.env,
+  npm_config_dry_run: "false",
+  NPM_CONFIG_DRY_RUN: "false",
+};
+
 function run(command, args, cwd) {
-  return execFileSync(command, args, { cwd, encoding: "utf8", stdio: "pipe" });
+  return execFileSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    stdio: "pipe",
+    env: COMMAND_ENV,
+  });
 }
 
 function fail(message) {

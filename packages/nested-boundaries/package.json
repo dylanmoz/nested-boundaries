@@ -25,7 +25,7 @@
     "directory": "packages/nested-boundaries"
   },
   "bin": {
-    "nested-boundaries": "./dist/cli.js"
+    "nested-boundaries": "dist/cli.js"
   },
   "files": [
     "dist",
