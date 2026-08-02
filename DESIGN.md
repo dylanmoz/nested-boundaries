@@ -78,8 +78,6 @@ Wanted: root alias `@/*` → `src/*` (tsconfig `paths`), possibly plus a branded
 
 ## Tooling research (verified 2026-07-11 against local clones)
 
-Local clones for reference: `/Users/dylanmozlowski/dev/dependency-cruiser`, `/Users/dylanmozlowski/dev/eslint-plugin-boundaries`.
-
 **Host-repo constraint: the eventual target repo uses oxlint + oxfmt, not ESLint.** Oxlint has ESLint-compatible JS-plugin support covering a subset of the ESLint rule API; compatibility of any given plugin is unverified until tested.
 
 **dependency-cruiser** — group matching (`$1`) captures in `from.path`, usable in `to.path`/`to.pathNot`; implementation (`src/utl/regex-util.mjs`, `extractGroups`) runs a **single greedy `.exec()`** — one capture value per dependency, no alternative splits. Consequence: "same innermost module" IS expressible (greedy capture of `^(src/modules/[^/]+(?:/modules/[^/]+)*)/`), but the ancestor ban and full sideways-visibility need _every_ ancestor prefix simultaneously — **not expressible in one static rule at unbounded depth**. Workaround: config is a `.cjs` JS module, so generate depth-indexed rules in a loop (depth cap ~16). Native and exact for R5: `no-circular` + `dependencyTypesNot: ["type-only"]` (docs use exactly this example). Resolves tsconfig `paths` via `options.tsConfig`. CLI-only (no editor feedback). Structure-only checks (R7, test placement) are weak — dependency rules only fire on files participating in imports.
