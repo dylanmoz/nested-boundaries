@@ -10,7 +10,7 @@ export const MODULES_DIR = "modules";
 /** Directory that holds a module's black-box tests. */
 export const TESTS_DIR = "tests";
 
-/** Default source root, relative to the adopter's working directory. */
+/** Fixed source-root directory name for this release. */
 export const SOURCE_ROOT = "src";
 
 /**

@@ -24,13 +24,13 @@ import {
 } from "./biome.js";
 import { checkStructure } from "./check-structure.js";
 import { checkCycles } from "./cycle-check.js";
-import { DOC_HINT } from "./constants.js";
+import { DOC_HINT, SOURCE_ROOT } from "./constants.js";
 
 const USAGE = [
   "Usage: nested-boundaries <command>",
   "",
   "Commands:",
-  "  check-structure [source-root]  verify folder grammar, test placement, and dependency cycles (default: src)",
+  `  check-structure [source-root]  verify folder grammar, test placement, and dependency cycles (default: ${SOURCE_ROOT})`,
   `  emit-biome [target]            write the Biome plugin to target (default: ${BIOME_PLUGIN_FILENAME})`,
 ].join("\n");
 
@@ -44,7 +44,7 @@ if (argv.includes("--help") || argv.includes("-h")) {
 const [command, ...args] = argv;
 
 if (command === "check-structure") {
-  const sourceRoot = args[0] ?? "src";
+  const sourceRoot = args[0] ?? SOURCE_ROOT;
 
   if (!statSync(sourceRoot, { throwIfNoEntry: false })?.isDirectory()) {
     console.error(
@@ -98,7 +98,7 @@ if (command === "check-structure") {
   }
   copyFileSync(SHIPPED_BIOME_PLUGIN, target);
   console.log(`✔ wrote ${target} — reference it from biome.json:`);
-  console.log(`    "plugins": [{ "path": "./${target}", "includes": ["**/src/**"] }]`);
+  console.log(`    "plugins": [{ "path": "./${target}", "includes": ["**/${SOURCE_ROOT}/**"] }]`);
 } else {
   console.error(USAGE);
   process.exit(2);

@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 
-import { MODULES_DIR, TESTS_DIR } from "./constants.js";
+import { MODULES_DIR, SOURCE_ROOT, TESTS_DIR } from "./constants.js";
 
 export interface FileDependency {
   from: string;
@@ -26,7 +26,7 @@ type GraphEdge = CycleEdge;
 const normalizePath = (path: string) => path.replaceAll("\\", "/").replace(/\/$/, "");
 
 /** Returns the innermost Module containing `file`, or null for Root Scope files. */
-export function homeModuleOf(file: string, sourceRoot: string): string | null {
+export function homeModuleOf(file: string, sourceRoot: string = SOURCE_ROOT): string | null {
   const normalizedFile = normalizePath(file);
   const normalizedRoot = normalizePath(sourceRoot);
   const relative = posix.relative(normalizedRoot, normalizedFile);
@@ -201,7 +201,7 @@ function violationsInGraph(
 /** Detects value-bearing file cycles and Home-Module cycles in a normalized graph. */
 export function findCycleViolations(
   dependencies: FileDependency[],
-  sourceRoot: string,
+  sourceRoot: string = SOURCE_ROOT,
 ): CycleViolation[] {
   const normalizedDependencies = dependencies.map((dependency) => ({
     ...dependency,
