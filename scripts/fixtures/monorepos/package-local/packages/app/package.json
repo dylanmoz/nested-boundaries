@@ -1,0 +1,15 @@
+{
+  "name": "@fixture/app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@biomejs/biome": "2.5.6",
+    "@typescript-eslint/parser": "8.64.0",
+    "dependency-cruiser": "18.0.0",
+    "eslint": "10.7.0",
+    "nested-boundaries": "file:__NESTED_BOUNDARIES_TARBALL__",
+    "oxlint": "1.73.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "nested-boundaries-package-local-fixture",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "type": "module"
+}

@@ -163,7 +163,8 @@ Everything below is for people working _on_ the package, not just using it.
 | [packages/nested-boundaries](./packages/nested-boundaries) | The product: lint rule (ESLint + oxlint), Biome GritQL plugin, project-wide cycle/structure analysis, a legacy dependency-cruiser preset, and the convention + adoption docs                                          |
 | [demo/](./demo)                                            | A miniature **adopting codebase**: real module tree under `demo/src`, wired to the package exactly as a consumer would be (two-line linter configs, preset `extends`, bin script). Doubles as the integration fixture |
 | [scripts/violations](./scripts/violations)                 | The violation suite: fixtures applied to the demo tree, asserting each rule fires in the right tool with the right message                                                                                            |
-| [scripts/e2e-pack.mjs](./scripts/e2e-pack.mjs)             | Packaging e2e: packs the tarball, installs it into a scratch copy of the demo with npm, reruns the adopter flow; also a monorepo scenario for Biome config scoping                                                    |
+| [scripts/e2e-pack.mjs](./scripts/e2e-pack.mjs)             | Packaging e2e: installs the tarball into scratch adopters, reruns the adopter flow, and executes the centralized/package-local monorepo fixture matrix across ESLint, oxlint, and Biome                               |
+| [scripts/fixtures/monorepos](./scripts/fixtures/monorepos) | Inspectable npm-workspaces fixtures and the expected pass/XFAIL matrix for root and package-directory linter invocations                                                                                              |
 | [CONTEXT.md](./CONTEXT.md) / [DESIGN.md](./DESIGN.md)      | Design vocabulary; settled decisions, tooling research, and implementation outcomes                                                                                                                                   |
 
 ### Three test layers
@@ -180,10 +181,14 @@ Everything below is for people working _on_ the package, not just using it.
    from drifting), and that a type-only cycle passes.
 3. **Packaging** (`pnpm e2e`, also `prepublishOnly`) — proves the _tarball_ works:
    `files` whitelist, exports map, bin, and dependency declarations, on a flat npm
-   `node_modules`. Also builds an npm-workspaces monorepo and asserts the Biome
-   plugin declared in one package's config catches that package's violations and
-   **does not leak into a sibling package**, from the repo root or the package
-   directory — plus the `emit-biome` → drift-detection cycle.
+   `node_modules`. It also installs two inspectable npm-workspaces fixtures and runs
+   ESLint 10, oxlint, Biome, and `check-structure` against centralized and
+   package-local configurations from both the monorepo root and package directories.
+   Every configured source tree gets a remove-after-use boundary violation; known
+   silent skips are explicit XFAILs, while supported cells require the exact file and
+   diagnostic. The package-local fixture keeps the same violation in an unconfigured
+   sibling to prove enforcement does not leak. The layer also covers the
+   `emit-biome` → drift-detection cycle.
 
 Each layer catches a class of bug the others are blind to.
 
