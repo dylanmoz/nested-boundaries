@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { findCycleViolations, homeModuleOf, type FileDependency } from "../dist/cycle-analysis.js";
+import { SOURCE_ROOT } from "../dist/constants.js";
 
 const dependency = (from: string, to: string, typeOnly = false): FileDependency => ({
   from,
@@ -9,6 +10,20 @@ const dependency = (from: string, to: string, typeOnly = false): FileDependency 
 });
 
 describe("Home Module cycle analysis", () => {
+  it("uses the convention source root when none is supplied", () => {
+    const checkout = `${SOURCE_ROOT}/modules/checkout`;
+    const taxes = `${checkout}/modules/taxes`;
+    const dependencies = [
+      dependency(`${checkout}/index.ts`, `${taxes}/index.ts`),
+      dependency(`${taxes}/lib/rate.ts`, `${checkout}/client.ts`),
+    ];
+
+    expect(homeModuleOf(`${taxes}/lib/calc.ts`)).toBe(taxes);
+    expect(findCycleViolations(dependencies)).toEqual([
+      expect.objectContaining({ granularity: "module" }),
+    ]);
+  });
+
   it("assigns a file to its innermost Module", () => {
     expect(homeModuleOf("src/modules/checkout/modules/taxes/lib/calc.ts", "src")).toBe(
       "src/modules/checkout/modules/taxes",

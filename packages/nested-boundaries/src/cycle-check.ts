@@ -1,6 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import { findCycleViolations, type CycleViolation, type FileDependency } from "./cycle-analysis.js";
+import { SOURCE_ROOT } from "./constants.js";
 
 /** Returns true when `candidate` is the same path as `parent` or is within `parent` */
 function isInside(parent: string, candidate: string): boolean {
@@ -14,7 +15,7 @@ function displayPath(cwd: string, path: string): string {
 
 /** Extracts the resolved local dependency graph using dependency-cruiser's public interface. */
 export async function cruiseFileDependencies(
-  sourceRoot: string,
+  sourceRoot: string = SOURCE_ROOT,
   tsConfigFile: string = "tsconfig.json",
 ): Promise<FileDependency[]> {
   let cruise: typeof import("dependency-cruiser").cruise;
@@ -83,7 +84,7 @@ export function formatCycleViolation(violation: CycleViolation): string {
 }
 
 /** Returns R5 diagnostics for all illegal file and Home-Module cycles under `sourceRoot`. */
-export async function checkCycles(sourceRoot: string): Promise<string[]> {
+export async function checkCycles(sourceRoot: string = SOURCE_ROOT): Promise<string[]> {
   const dependencies = await cruiseFileDependencies(sourceRoot);
   return findCycleViolations(dependencies, sourceRoot).map(formatCycleViolation);
 }
