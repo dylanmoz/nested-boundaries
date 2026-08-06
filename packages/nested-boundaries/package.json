@@ -68,7 +68,7 @@
   "peerDependencies": {
     "@biomejs/biome": ">=2.5",
     "dependency-cruiser": ">=16",
-    "eslint": ">=9",
+    "eslint": ">=10",
     "oxlint": ">=1.73"
   },
   "peerDependenciesMeta": {

@@ -99,6 +99,46 @@ not configuration.
 Then organize code under `src/modules/…` per the convention. That's the whole
 contract: boundaries come from where files sit.
 
+## Monorepos
+
+Each workspace package is an independent enforcement universe: its lowercase
+`src/` has its own Root Scope and Modules, and the `tsconfig.json` beside that
+`src/` owns alias resolution. The ESLint/oxlint rule derives this package root
+from each linted file's **last exact lowercase `src` path segment**, so the same
+process can enforce many packages without treating the monorepo working directory
+as a shared source root. Earlier ancestor directories also named `src` are harmless;
+an illegal `src` nested inside a real source tree is still rejected by
+`check-structure`.
+
+With **centralized configuration**, put the snippets above at the monorepo root and
+widen their file scopes to the workspace trees (for example,
+`files: ["packages/*/src/**/*.ts"]` in ESLint and `includes: ["**/src/**"]` in
+Biome). Both styles of invocation are supported:
+
+```sh
+# From the monorepo root
+eslint packages && oxlint packages && biome lint packages
+
+# From one workspace package; the tools discover the ancestor config
+cd packages/catalog
+eslint src && oxlint src && biome lint src
+```
+
+With **package-local configuration**, put the snippets in each configured package
+(keep ESLint's `files: ["src/**/*.ts"]`; for a nested Biome config use
+`{ "root": false, "extends": "//" }`). You can still lint all configured packages
+from the monorepo root or run the same `src` commands inside one package. Run the
+project-wide check once per source tree, either inside the package with no argument
+or from the root with its path:
+
+```sh
+nested-boundaries check-structure packages/catalog/src
+```
+
+Import another workspace package by its bare package name. That import uses the
+package's declared public interface; nested-boundaries does not reinterpret the
+other workspace's internal Modules as relationships in the importing package.
+
 ## Adopting in an existing codebase
 
 You don't need a green field. With no `modules/` folder yet, the lint rule has
@@ -111,8 +151,9 @@ handed to an AI agent working on your behalf.
 
 ## Assumptions and requirements
 
-- TypeScript codebase with a `tsconfig.json` at the directory the linter runs from;
-  path aliases are resolved through it automatically. A root alias is optional but
+- TypeScript codebase with a `tsconfig.json` beside each enforced `src/` tree;
+  path aliases are resolved through that source tree's own config automatically,
+  regardless of where the linter command starts. A root alias is optional but
   recommended (imports read the same from any depth); the package does not create
   one — declare it in your tsconfig:
 
@@ -123,10 +164,9 @@ handed to an AI agent working on your behalf.
   }
   ```
 
-- Source root named `src/`, relative to that same directory. (A configurable source
-  root and `modules/` folder name are planned; the internals are already built around
-  single constants.)
-- ESLint ≥ 9 (flat config), oxlint ≥ 1.73, and/or Biome ≥ 2.5. Note oxlint's
+- Source root named exactly lowercase `src/`. Public source-root configurability is
+  not part of this release; the internal inference seam keeps it additive later.
+- ESLint ≥ 10 (flat config), oxlint ≥ 1.73, and/or Biome ≥ 2.5. Note oxlint's
   JS-plugin support is alpha — behavior differences between the two ESLint-API
   linters are oxlint bugs. The Biome plugin is a separate GritQL implementation of
   the same policies (Biome cannot load ESLint plugins); this package's own violation
@@ -139,8 +179,10 @@ handed to an AI agent working on your behalf.
 
 ## How it works (short version)
 
-The rule wraps [`@boundaries/eslint-plugin`](https://www.jsboundaries.dev), handing it
-two path-suffix element descriptors (`modules/*`, and the source root itself) plus a
+For every linted file, the rule infers an absolute workspace-package root from the
+last lowercase `src` segment and hands that root—and the adjacent `tsconfig.json`—to
+[`@boundaries/eslint-plugin`](https://www.jsboundaries.dev). It then supplies two
+path-suffix element descriptors (`modules/*`, and the source root itself) plus a
 policy list over the computed relationship between importer and target: allow
 `internal`, `child`, `sibling`, and `uncle` targets — entry points only for the last
 three — forbid `parent` and `ancestor`, deny everything else, with black-box-test
@@ -164,7 +206,7 @@ Everything below is for people working _on_ the package, not just using it.
 | [demo/](./demo)                                            | A miniature **adopting codebase**: real module tree under `demo/src`, wired to the package exactly as a consumer would be (two-line linter configs, preset `extends`, bin script). Doubles as the integration fixture |
 | [scripts/violations](./scripts/violations)                 | The violation suite: fixtures applied to the demo tree, asserting each rule fires in the right tool with the right message                                                                                            |
 | [scripts/e2e-pack.mjs](./scripts/e2e-pack.mjs)             | Packaging e2e: installs the tarball into scratch adopters, reruns the adopter flow, and executes the centralized/package-local monorepo fixture matrix across ESLint, oxlint, and Biome                               |
-| [scripts/fixtures/monorepos](./scripts/fixtures/monorepos) | Inspectable npm-workspaces fixtures and the expected pass/XFAIL matrix for root and package-directory linter invocations                                                                                              |
+| [scripts/fixtures/monorepos](./scripts/fixtures/monorepos) | Inspectable npm-workspaces fixtures and the required-pass matrix for root and package-directory linter invocations                                                                                                    |
 | [CONTEXT.md](./CONTEXT.md) / [DESIGN.md](./DESIGN.md)      | Design vocabulary; settled decisions, tooling research, and implementation outcomes                                                                                                                                   |
 
 ### Three test layers
@@ -184,11 +226,10 @@ Everything below is for people working _on_ the package, not just using it.
    `node_modules`. It also installs two inspectable npm-workspaces fixtures and runs
    ESLint 10, oxlint, Biome, and `check-structure` against centralized and
    package-local configurations from both the monorepo root and package directories.
-   Every configured source tree gets a remove-after-use boundary violation; known
-   silent skips are explicit XFAILs, while supported cells require the exact file and
-   diagnostic. The package-local fixture keeps the same violation in an unconfigured
-   sibling to prove enforcement does not leak. The layer also covers the
-   `emit-biome` → drift-detection cycle.
+   Every configured source tree gets a remove-after-use boundary violation and must
+   fail with the exact file and diagnostic. The package-local fixture keeps the same
+   violation in an unconfigured sibling to prove enforcement does not leak. The
+   layer also covers the `emit-biome` → drift-detection cycle.
 
 Each layer catches a class of bug the others are blind to.
 

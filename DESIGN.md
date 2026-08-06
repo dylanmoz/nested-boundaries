@@ -130,7 +130,7 @@ The proving ground graduated into a publishable package: **`nested-boundaries`**
 
 - **Distribution is a wrapper plugin, not shared config.** The plugin re-exports `@boundaries/eslint-plugin`'s `dependencies` rule as `nested-boundaries/imports` with the settings and policies baked in: `create(context)` delegates to the base rule through `Object.create(context)` with own `settings`/`options` properties (a `Proxy` violates JS invariants — the real context's own properties are read-only and non-configurable). Adoption in either linter is two lines; the policy stack has exactly one home. This dissolved the earlier "single source of truth" adapter (`eslint.config.mjs` parsing `.oxlintrc.json`), which is gone.
 - **oxlint `extends` does not merge `settings` through to JS plugins** (oxlint 1.73; `jsPlugins` and `rules` do merge). Verified empirically; it produces a silent false-green, which is why config-sharing approaches were abandoned in favor of the wrapper.
-- **The import resolver is baked by absolute path**: `settings["import/resolver"]` keys `require.resolve("eslint-import-resolver-typescript")` from the package's own dependency tree, so adopters on strict layouts (pnpm) need no hoisting luck. The tsconfig (`./tsconfig.json`) and source root (`src`) stay cwd-relative — the linter runs from the adopter's root, which is also why the demo needs no source-root knob.
+- **The import resolver implementation is baked by absolute path**: `settings["import/resolver"]` keys `require.resolve("eslint-import-resolver-typescript")` from the package's own dependency tree, so adopters on strict layouts (pnpm) need no hoisting luck. The project-specific tsconfig and source-tree root are now inferred per file as recorded in "Per-file workspace roots" below.
 - **Folder names are single constants** (`constants.ts`: `modules`, `tests`, `src`) threaded through the rule, the structure walker, and messages — a future configurable folder name (e.g. NestJS codebases preferring another word) is additive, not breaking. Deferred until a real adopter asks.
 - **The depcruise cross-check rules were retired.** The depth-indexed R1/R6 regex rules existed to validate the plugin semantics during development (two independent implementations against correlated misunderstanding). With the violation suite as oracle they only produced duplicate diagnostics; the shipped preset (`nested-boundaries/dependency-cruiser`) is cycles-only. Note: dependency-cruiser resolves `extends` with `exportsFields: []` (ignores package exports maps), so the package ships a physical `dependency-cruiser.js` shim at its root.
 - **No `init` command, no copied doc.** The README carries the adoption steps; the convention doc ships in the tarball and every diagnostic points at `node_modules/nested-boundaries/MODULE-BOUNDARIES.md` directly (changed 2026-07-26 — the original copy-to-repo-root step left a stale copy after upgrades, and the demo never even did it; the rule's `meta.docs.url` carries the GitHub link for editor clicks). The bin has one namespaced subcommand (`nested-boundaries check-structure [root]`) so future subcommands never break scripts.
@@ -153,3 +153,28 @@ R5 is part of `nested-boundaries check-structure`, the existing project-wide enf
 - **Monorepo verified:** a package-level `biome.json` `{ "root": false, "extends": "//" }` declaring the plugin scopes it to that package (works linting from the repo root and from inside the package; sibling packages untouched); nested relative plugin paths resolve against the nested config's own directory.
 - **Known gap:** GritQL cannot touch the filesystem, so a directory import of an internals folder (`@/modules/checkout/lib` → `lib/index.ts`) is misread as an entry point named `lib`. ESLint/oxlint catch it; documented in the README.
 - **Parity is suite-enforced, not structural.** The violation suite runs Biome as a fifth tool; every boundary fixture asserts a Biome-specific message, `passes` fixtures assert Biome stays green. A unit test pins the grit file's folder tokens to constants.ts and every message to DOC_HINT. Fixture added while wiring: `r4-import-of-test-file` (the "nothing imports test files" direction had no fixture; all three linters catch it).
+
+## Per-file workspace roots (2026-08-05)
+
+The cwd-relative ESLint/oxlint assumption recorded in the package pivot was
+superseded for monorepo support. Each linted file now selects its independent
+enforcement universe from the last exact lowercase `src` segment in its normalized
+absolute path. The directory above that segment is the workspace-package project
+root. Earlier ancestor segments also named `src` are harmless; `check-structure`
+continues to reject an illegal nested `src` inside a real source tree.
+
+- The wrapper passes the inferred absolute project root to
+  `@boundaries/eslint-plugin`, normalizes all filename surfaces to absolute paths,
+  and gives `eslint-import-resolver-typescript` the absolute adjacent
+  `tsconfig.json`. Settings are cached per project root, not globally or by cwd.
+- Files with no exact lowercase `src` segment remain outside enforcement. Once a
+  root exists, the boundaries engine's unknown-file guard runs with a configuration
+  diagnostic so classification regressions cannot become silent green runs.
+- Resolved targets outside the inferred project root are external package
+  dependencies. Bare workspace-package imports therefore use package interfaces;
+  explicit relative escapes remain disallowed.
+- Public source-root configurability remains deferred. The inference helper accepts
+  the canonical source-root name internally so a later rule option is additive.
+- Packed npm-workspaces fixtures require centralized and package-local configs to
+  work from both the monorepo root and package directories under ESLint 10, oxlint,
+  and Biome. Every cell receives a mutation probe; there are no XFAIL cells.

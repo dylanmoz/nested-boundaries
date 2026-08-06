@@ -16,7 +16,9 @@ import type { Rule } from "eslint";
 
 import boundariesModule from "@boundaries/eslint-plugin";
 
-import { RULE_OPTIONS, SETTINGS } from "./policy.js";
+import { DOC_HINT, SOURCE_ROOT } from "./constants.js";
+import { RULE_OPTIONS, settingsForProject } from "./policy.js";
+import { inferEnforcementRoot } from "./source-root.js";
 
 // @boundaries/eslint-plugin ships CJS; depending on the loader the plugin
 // object arrives either directly or under `.default`. Handle both.
@@ -24,6 +26,7 @@ const boundariesPlugin = ((boundariesModule as { default?: unknown }).default ??
   boundariesModule) as { rules: Record<string, Rule.RuleModule> };
 
 const baseRule = boundariesPlugin.rules["dependencies"]!;
+const noUnknownFilesRule = boundariesPlugin.rules["no-unknown-files"]!;
 
 export const importsRule: Rule.RuleModule = {
   meta: {
@@ -41,10 +44,41 @@ export const importsRule: Rule.RuleModule = {
     schema: [],
   },
   create(context) {
+    const enforcementRoot = inferEnforcementRoot(context.filename, context.cwd);
+    // Config files, scripts, and any other files genuinely outside a lowercase
+    // source tree are outside the convention and remain untouched.
+    if (!enforcementRoot) return {};
+
+    const settings = settingsForProject(enforcementRoot.projectRoot);
     const wrapped: Rule.RuleContext = Object.create(context, {
-      settings: { value: SETTINGS, enumerable: true },
+      // @boundaries/elements requires absolute filenames whenever root-path is
+      // configured. Compatibility layers may expose relative properties or
+      // legacy getter methods, so normalize every path surface it can read.
+      filename: { value: enforcementRoot.filename, enumerable: true },
+      physicalFilename: { value: enforcementRoot.filename, enumerable: true },
+      getFilename: { value: () => enforcementRoot.filename },
+      getPhysicalFilename: { value: () => enforcementRoot.filename },
+      settings: { value: settings, enumerable: true },
       options: { value: RULE_OPTIONS, enumerable: true },
     });
-    return baseRule.create(wrapped);
+
+    // The wrapped dependencies rule intentionally skips unknown files. Once a
+    // source root has been inferred that would be a false-green configuration
+    // failure, so run the engine's classification guard with a package-specific
+    // diagnostic instead of silently returning no visitors.
+    const diagnosticContext: Rule.RuleContext = Object.create(wrapped, {
+      report: {
+        value: (descriptor: Rule.ReportDescriptor) =>
+          context.report({
+            ...descriptor,
+            message: `nested-boundaries could not classify this file after inferring project root '${enforcementRoot.projectRoot}' from its last exact lowercase '${SOURCE_ROOT}' path segment. Check the linter filename and package layout; enforcement was not applied. ${DOC_HINT}`,
+          }),
+      },
+    });
+
+    return {
+      ...baseRule.create(wrapped),
+      ...noUnknownFilesRule.create(diagnosticContext),
+    };
   },
 };

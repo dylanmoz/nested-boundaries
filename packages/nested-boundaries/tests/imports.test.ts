@@ -8,16 +8,18 @@
  * package test script builds first. Message wording is asserted by the
  * repo-level violation suite; here we assert legality only.
  */
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { RuleTester } from "eslint";
 
 import plugin from "../dist/index.js";
 
-// The baked settings resolve include globs, element patterns, and the
-// tsconfig relative to the working directory, exactly as in an adopter's
-// repo — so the suite runs "from inside" the fixture codebase.
-process.chdir(fileURLToPath(new URL("./fixtures", import.meta.url)));
+// The per-file settings infer the fixture root and its own tsconfig just as
+// they do in an adopter. chdir keeps RuleTester's relative filenames and the
+// physical resolver targets anchored to this fixture codebase.
+const fixtureRoot = fileURLToPath(new URL("./fixtures", import.meta.url));
+process.chdir(fixtureRoot);
 
 const tester = new RuleTester({
   languageOptions: { ecmaVersion: "latest", sourceType: "module" },
@@ -54,11 +56,27 @@ tester.run("imports", plugin.rules.imports, {
     { filename: "src/tests/probe.test.ts", code: imports("../app") },
     // external packages and node builtins are always importable
     { filename: "src/modules/alpha/lib/probe.ts", code: imports("node:path") },
+    // Absolute filenames are normalized to the same inferred source root.
+    {
+      filename: path.join(fixtureRoot, "src/modules/alpha/lib/absolute-probe.ts"),
+      code: imports("./inner"),
+    },
+    // Files with no exact lowercase src segment stay outside enforcement.
+    {
+      filename: path.join(fixtureRoot, "scripts/probe.ts"),
+      code: imports("@/modules/beta/lib/hidden"),
+    },
   ],
   invalid: [
     // another module's internals (entry-point boundary)
     {
       filename: "src/modules/alpha/lib/probe.ts",
+      code: imports("@/modules/beta/lib/hidden"),
+      errors: 1,
+    },
+    // The same boundary applies when the linter supplies an absolute filename.
+    {
+      filename: path.join(fixtureRoot, "src/modules/alpha/lib/absolute-probe.ts"),
       code: imports("@/modules/beta/lib/hidden"),
       errors: 1,
     },
@@ -94,6 +112,9 @@ tester.run("imports", plugin.rules.imports, {
     },
     // upward: module code to a root-scope file
     { filename: "src/modules/alpha/lib/probe.ts", code: imports("@/app"), errors: 1 },
+    // Each source tree is an independent universe; a relative path may not
+    // escape it even though bare workspace-package imports are external.
+    { filename: "src/app.ts", code: imports("../outside"), errors: 1 },
     // root scope reaching into a module's internals
     { filename: "src/probe.ts", code: imports("@/modules/alpha/lib/inner"), errors: 1 },
     // black-box tests: no white-boxing internals

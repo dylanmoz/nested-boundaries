@@ -15,6 +15,7 @@
  * what keeps adoption at two lines of config.
  */
 import { createRequire } from "node:module";
+import path from "node:path";
 
 import { DOC_HINT, MODULES_DIR, SOURCE_ROOT, TESTS_DIR } from "./constants.js";
 
@@ -26,35 +27,55 @@ const require = createRequire(import.meta.url);
 // which strict layouts (pnpm) don't guarantee.
 const TYPESCRIPT_RESOLVER = require.resolve("eslint-import-resolver-typescript");
 
-export const SETTINGS = {
-  // Element descriptors: how file paths map to elements. Patterns are
-  // micromatch, matched against path suffixes right-to-left, so the INNERMOST
-  // modules/<name> match wins (that is a file's Home Module) and every
-  // enclosing match above it becomes a parent. This is what makes the
-  // convention work at unbounded nesting depth with two descriptors.
-  "boundaries/elements": [
-    { type: "module", pattern: `${MODULES_DIR}/*`, capture: ["moduleName"] },
-    // The source root is itself an element. Two reasons:
-    // 1. the dependencies rule analyzes no imports from unclassified files,
-    //    so root-scope files would otherwise be unchecked;
-    // 2. it gives every top-level module a common parent, so the same
-    //    relationship algebra covers the whole tree with no special cases.
-    // Must stay suffix-matched (no `partialMatch: false`): a full-path
-    // pattern would out-compete the innermost-module match and swallow every
-    // file. check-structure bans directories named "src" inside the tree to
-    // keep this suffix unambiguous.
-    { type: "root", pattern: SOURCE_ROOT },
-  ],
-  "boundaries/include": [`${SOURCE_ROOT}/**/*`],
-  // Use the modern handlebars message templating and skip legacy-syntax
-  // detection work.
-  "boundaries/legacy-templates": false,
-  "boundaries/legacy-warnings": false,
-  // Resolve tsconfig path aliases (e.g. @/*) before applying policies.
-  // Without a resolver, alias imports look like unresolvable external
-  // packages and every policy below would wave them through.
-  "import/resolver": { [TYPESCRIPT_RESOLVER]: { project: "./tsconfig.json" } },
-};
+const settingsByProjectRoot = new Map<string, Record<string, unknown>>();
+
+/** Build the private boundaries-engine configuration for one source tree. */
+export function settingsForProject(projectRoot: string): Record<string, unknown> {
+  const cached = settingsByProjectRoot.get(projectRoot);
+  if (cached) return cached;
+
+  const settings = {
+    // Element descriptors: how file paths map to elements. Patterns are
+    // micromatch, matched against path suffixes right-to-left, so the INNERMOST
+    // modules/<name> match wins (that is a file's Home Module) and every
+    // enclosing match above it becomes a parent. This is what makes the
+    // convention work at unbounded nesting depth with two descriptors.
+    "boundaries/elements": [
+      { type: "module", pattern: `${MODULES_DIR}/*`, capture: ["moduleName"] },
+      // The source root is itself an element. Two reasons:
+      // 1. the dependencies rule analyzes no imports from unclassified files,
+      //    so root-scope files would otherwise be unchecked;
+      // 2. it gives every top-level module a common parent, so the same
+      //    relationship algebra covers the whole tree with no special cases.
+      // Must stay suffix-matched (no `partialMatch: false`): a full-path
+      // pattern would out-compete the innermost-module match and swallow every
+      // file. check-structure bans directories named "src" inside the tree to
+      // keep this suffix unambiguous.
+      { type: "root", pattern: SOURCE_ROOT },
+    ],
+    // The wrapper infers this absolute package root from the linted file. It is
+    // intentionally not the linter cwd: a monorepo-root invocation may visit
+    // many independent workspace packages in one process.
+    "boundaries/root-path": projectRoot,
+    // Treat resolved imports outside this workspace package as package-level
+    // dependencies. The policy below still rejects explicit relative escapes;
+    // bare workspace-package imports consume the other package's interface.
+    "boundaries/flag-as-external": { outsideRootPath: true },
+    // Use the modern handlebars message templating and skip legacy-syntax
+    // detection work.
+    "boundaries/legacy-templates": false,
+    "boundaries/legacy-warnings": false,
+    // Resolve tsconfig path aliases (e.g. @/*) before applying policies.
+    // Without a resolver, alias imports look like unresolvable external
+    // packages and every policy below would wave them through.
+    "import/resolver": {
+      [TYPESCRIPT_RESOLVER]: { project: path.join(projectRoot, "tsconfig.json") },
+    },
+  };
+
+  settingsByProjectRoot.set(projectRoot, settings);
+  return settings;
+}
 
 export const RULE_OPTIONS = [
   {
@@ -63,6 +84,9 @@ export const RULE_OPTIONS = [
     // Without this the rule skips same-module imports entirely, which would
     // silently disable the black-box-test policies below.
     checkInternals: true,
+    // Unknown local targets are files outside the inferred source tree (or a
+    // resolver/classification failure). They must not become silent skips.
+    checkUnknownLocals: true,
     // Message for imports rejected by `default` (no policy matched):
     // reaching into a module's subfolders, or importing a module that is not
     // visible from the importing file.
@@ -71,13 +95,15 @@ export const RULE_OPTIONS = [
       // npm packages and node builtins are always importable.
       { allow: { to: { module: { origin: ["external", "core"] } } } },
 
-      // Files outside the source root (configs, scripts) are not classified;
-      // leave imports between them alone.
+      // An outside-root target is external so bare workspace-package imports
+      // use package interfaces. Do not let that classification turn an
+      // explicit relative escape into a boundary bypass.
       {
-        allow: {
-          from: { element: { isUnknown: true } },
-          to: { element: { isUnknown: true } },
+        disallow: {
+          to: { module: { origin: "external" } },
+          dependency: { source: ["./**", "../**"] },
         },
+        message: `Blocked import of a file outside this workspace package's source tree. Import another workspace package by its bare package name so its public interface remains the boundary. ${DOC_HINT}`,
       },
 
       // Intra-module freedom: files sharing a Home Module import each other
