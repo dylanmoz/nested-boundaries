@@ -1,0 +1,8 @@
+{
+  "root": false,
+  "extends": "//",
+  "plugins": [{ "path": "./boundaries.grit", "includes": ["**/src/**"] }],
+  "linter": {
+    "rules": { "preset": "none" }
+  }
+}
