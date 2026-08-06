@@ -6,10 +6,6 @@ import path from "node:path";
 const FIXTURES = path.resolve(import.meta.dirname, "fixtures/monorepos");
 const TARBALL_TOKEN = "__NESTED_BOUNDARIES_TARBALL__";
 const EXPECTED_DIAGNOSTIC = "root-level files";
-const OUTCOME = {
-  supported: "supported",
-  expectedFailure: "expected-failure",
-};
 
 const TOOLS = {
   eslint: (bin, target) => [path.join(bin, "eslint"), [target]],
@@ -42,21 +38,11 @@ function invocations(packageName) {
       name: "from monorepo root",
       cwd: ".",
       target: "packages",
-      outcomes: {
-        eslint: OUTCOME.expectedFailure,
-        oxlint: OUTCOME.expectedFailure,
-        biome: OUTCOME.supported,
-      },
     },
     {
       name: "from package directory",
       cwd: `packages/${packageName}`,
       target: "src",
-      outcomes: {
-        eslint: OUTCOME.supported,
-        oxlint: OUTCOME.supported,
-        biome: OUTCOME.supported,
-      },
     },
   ];
 }
@@ -133,21 +119,6 @@ function probe({ workspace, packageName, tool, invocation }) {
   const result = attempt(command, args, cwd);
   fs.rmSync(probeFile);
   assertClean(command, args, cwd, `${label} after probe`);
-
-  const expectedOutcome = invocation.outcomes[tool];
-  if (!Object.values(OUTCOME).includes(expectedOutcome)) {
-    fail(`${label}: matrix has no valid expected outcome`);
-  }
-
-  if (expectedOutcome === OUTCOME.expectedFailure) {
-    if (!result.succeeded) {
-      fail(
-        `${label}: XPASS — the known unsupported combination now rejects the probe; update the matrix`,
-      );
-    }
-    console.log(`↷ XFAIL ${tool}: ${packageName} ${invocation.name} silently skips the violation`);
-    return;
-  }
 
   if (result.succeeded) fail(`${label}: mutation probe passed without enforcement`);
   const normalizedOutput = result.output.replaceAll("\\", "/");
