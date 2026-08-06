@@ -1,6 +1,6 @@
 {
   "name": "nested-boundaries",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Enforce the Recursive Deep Modules convention from paths alone: nested module boundaries for ESLint, oxlint, and Biome, plus cycle detection and structural checks.",
   "keywords": [
     "architecture",
